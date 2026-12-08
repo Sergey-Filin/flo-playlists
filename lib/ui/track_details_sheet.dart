@@ -75,6 +75,28 @@ class TrackDetailsSheet extends StatelessWidget {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
+  /// Width of the widest of [labels] on one line, as [Text] would lay it
+  /// out here (same style, text scale and locale).
+  static double _widestLabel(
+    BuildContext context,
+    List<String> labels,
+    TextStyle style,
+  ) {
+    var widest = 0.0;
+    for (final label in labels) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        locale: Localizations.maybeLocaleOf(context),
+        maxLines: 1,
+      )..layout();
+      if (painter.width > widest) widest = painter.width;
+      painter.dispose();
+    }
+    return widest.ceilToDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -93,14 +115,29 @@ class TrackDetailsSheet extends StatelessWidget {
             if (isChart) ?l10n.rankSemantics(track.rank),
           ].join(', ');
 
-    final rows = [
-      if (artist.isNotEmpty) _DetailRow(label: l10n.trackArtist, value: artist),
-      if (album.isNotEmpty) _DetailRow(label: l10n.trackAlbum, value: album),
+    final labelStyle = _DetailRow.labelStyle(context);
+    final details = [
+      if (artist.isNotEmpty)
+        (label: l10n.trackArtist, value: artist, spoken: null),
+      if (album.isNotEmpty)
+        (label: l10n.trackAlbum, value: album, spoken: null),
       if (duration != null)
-        _DetailRow(
+        (
           label: l10n.trackDuration,
           value: formatTrackDuration(duration),
-          semanticsValue: l10n.spokenDuration(duration),
+          spoken: l10n.spokenDuration(duration),
+        ),
+    ];
+    final labelWidth = _widestLabel(context, [
+      for (final d in details) d.label,
+    ], labelStyle);
+    final rows = [
+      for (final d in details)
+        _DetailRow(
+          label: d.label,
+          value: d.value,
+          semanticsValue: d.spoken,
+          labelWidth: labelWidth,
         ),
     ];
 
@@ -172,46 +209,79 @@ class TrackDetailsSheet extends StatelessWidget {
   }
 }
 
+/// One "label: value" line of the sheet.
+///
+/// Labels are single words in some languages (ru "Длительность"), so a
+/// fixed label column would split them letter by letter once the word is
+/// wider than the column. The column is as wide as the widest label
+/// ([labelWidth], measured by the sheet). When that would leave the value
+/// too little room (narrow phone, large text), the label goes above the
+/// value instead and shrinks only if the word is wider than the sheet.
 class _DetailRow extends StatelessWidget {
   const _DetailRow({
     required this.label,
     required this.value,
+    required this.labelWidth,
     this.semanticsValue,
   });
 
   final String label;
   final String value;
+  final double labelWidth;
   final String? semanticsValue;
+
+  static const _gap = 12.0;
+
+  /// Share of the row width the label column may take before the row
+  /// switches to label-above-value.
+  static const _maxLabelShare = 0.4;
+
+  static TextStyle labelStyle(BuildContext context) {
+    final theme = Theme.of(context);
+    return DefaultTextStyle.of(context).style.merge(
+      theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final labelText = Text(label, style: labelStyle(context));
+    final valueText = Text(
+      value,
+      semanticsLabel: semanticsValue,
+      style: theme.textTheme.bodyLarge?.copyWith(fontFeatures: tabularFigures),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: MergeSemantics(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 96,
-              child: Text(
-                label,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (labelWidth <= constraints.maxWidth * _maxLabelShare) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: labelWidth, child: labelText),
+                  const SizedBox(width: _gap),
+                  Expanded(child: valueText),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: labelText,
                 ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                value,
-                semanticsLabel: semanticsValue,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontFeatures: tabularFigures,
-                ),
-              ),
-            ),
-          ],
+                const SizedBox(height: 2),
+                valueText,
+              ],
+            );
+          },
         ),
       ),
     );

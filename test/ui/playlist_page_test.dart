@@ -4,6 +4,8 @@ import 'package:flo_playlists/data/flo_exception.dart';
 import 'package:flo_playlists/data/history_store.dart';
 import 'package:flo_playlists/data/models.dart';
 import 'package:flo_playlists/ui/common.dart';
+import 'package:flo_playlists/ui/hero_tags.dart';
+import 'package:flo_playlists/ui/motion.dart';
 import 'package:flo_playlists/ui/playlist_view_model.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -495,7 +497,7 @@ void main() {
     expect(find.text('Link copied'), findsOneWidget);
   });
 
-  testWidgets('skeleton shares one pulse and stops with reduced motion', (
+  testWidgets('skeleton animates and stops with reduced motion', (
     tester,
   ) async {
     final repo = FakeRepository(
@@ -503,16 +505,6 @@ void main() {
     );
     await _openChart(tester, repo);
     expect(find.byType(SkeletonScope), findsOneWidget);
-    final animations = tester
-        .widgetList<FadeTransition>(
-          find.descendant(
-            of: find.byType(SkeletonBox),
-            matching: find.byType(FadeTransition),
-          ),
-        )
-        .map((f) => f.opacity)
-        .toSet();
-    expect(animations, hasLength(1));
     expect(tester.hasRunningAnimations, isTrue);
 
     tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -520,7 +512,6 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(tester.hasRunningAnimations, isFalse);
-    expect(animations.single.value, 1);
   });
 
   testWidgets('export menu sits in the app bar once data is shown', (
@@ -539,6 +530,145 @@ void main() {
     );
     await _openChart(tester, repo);
     expect(find.byTooltip('Export'), findsNothing);
+  });
+
+  testWidgets('skeleton cross-fades into the data without moving', (
+    tester,
+  ) async {
+    final pending = Completer<Playlist>();
+    await _openChart(tester, FakeRepository(handler: (_, _) => pending.future));
+    expect(find.byType(SkeletonScope), findsOneWidget);
+
+    pending.complete(samplePlaylist());
+    await tester.pump();
+    await tester.pump(Motion.medium ~/ 2);
+    // Both states on screen, the old one out of reach.
+    expect(find.byType(SkeletonScope), findsOneWidget);
+    expect(find.text('이 밤을 빌려 말해요'), findsOneWidget);
+    // Fade only: no slide or scale between the switcher and either state.
+    final switcher = find.byType(AnimatedSwitcher);
+    for (final state in [
+      find.byType(SkeletonScope),
+      find.text('이 밤을 빌려 말해요'),
+    ]) {
+      for (final type in [SlideTransition, ScaleTransition]) {
+        expect(
+          find.ancestor(
+            of: state,
+            matching: find.descendant(
+              of: switcher,
+              matching: find.byType(type),
+            ),
+          ),
+          findsNothing,
+        );
+      }
+    }
+    final gates = tester.widgetList<IgnorePointer>(
+      find.ancestor(
+        of: find.byType(SkeletonScope),
+        matching: find.descendant(
+          of: switcher,
+          matching: find.byType(IgnorePointer),
+        ),
+      ),
+    );
+    expect(gates.any((g) => g.ignoring), isTrue);
+
+    await settle(tester);
+    expect(find.byType(SkeletonScope), findsNothing);
+    expect(find.text('이 밤을 빌려 말해요'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('error to data after retry also cross-fades', (tester) async {
+    final repo = FakeRepository(
+      handler: (_, _) async => throw const FloException(FloErrorKind.network),
+    );
+    await _openChart(tester, repo);
+    expect(find.text("Couldn't load playlist"), findsOneWidget);
+
+    repo.handler = (link, _) async => samplePlaylist(link: link);
+    await tester.tap(find.text('Try again'));
+    await settle(tester);
+    expect(find.text("Couldn't load playlist"), findsNothing);
+    expect(find.text('이 밤을 빌려 말해요'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('cover Hero tag comes from the playlist link', () {
+    expect(playlistCoverHeroTag(chartLink), 'cover:/detail/chart/3550');
+    expect(playlistCoverHeroTag(channelLink), 'cover:/detail/channel/51438');
+  });
+
+  for (final size in const [Size(400, 900), Size(1400, 900)]) {
+    testWidgets('header at ${size.width.toInt()} px: cover Hero, tinted '
+        'gradient, colored shadow', (tester) async {
+      await _openChart(tester, FakeRepository(), size: size);
+
+      final hero = tester.widget<Hero>(find.byType(Hero));
+      expect(hero.tag, playlistCoverHeroTag(chartLink));
+      expect(
+        find.descendant(of: find.byType(Hero), matching: find.byType(Cover)),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<HeroMode>(
+              find
+                  .ancestor(
+                    of: find.byType(Hero),
+                    matching: find.byType(HeroMode),
+                  )
+                  .first,
+            )
+            .enabled,
+        isTrue,
+      );
+
+      final decorations = tester
+          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+          .map((d) => d.decoration)
+          .whereType<BoxDecoration>();
+      expect(
+        decorations.where((d) => d.gradient is LinearGradient),
+        hasLength(1),
+      );
+      final scheme = Theme.of(
+        tester.element(
+          find.descendant(of: find.byType(Hero), matching: find.byType(Cover)),
+        ),
+      ).colorScheme;
+      expect(
+        decorations.any(
+          (d) =>
+              d.boxShadow?.any(
+                (s) => s.color.withValues(alpha: 1) == scheme.primary,
+              ) ??
+              false,
+        ),
+        isTrue,
+      );
+    });
+  }
+
+  testWidgets('reduced motion turns the cover Hero off', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    await _openChart(tester, FakeRepository());
+    expect(
+      tester
+          .widget<HeroMode>(
+            find
+                .ancestor(
+                  of: find.byType(Hero),
+                  matching: find.byType(HeroMode),
+                )
+                .first,
+          )
+          .enabled,
+      isFalse,
+    );
   });
 
   testWidgets('new-only filter shows only NEW entries', (tester) async {

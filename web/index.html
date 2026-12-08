@@ -44,8 +44,91 @@
 
   <title>FLO Playlists</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Loading splash, shown until Flutter draws its first frame. -->
+  <style>
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      background: #fcf8ff;
+      color: #1b1b21;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      transition: opacity 200ms ease-out;
+    }
+    #splash.done {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #splash .name {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    #splash .bar {
+      position: relative;
+      width: 120px;
+      height: 4px;
+      overflow: hidden;
+      border-radius: 2px;
+      background: rgba(63, 63, 255, 0.16);
+    }
+    #splash .bar::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 40%;
+      border-radius: 2px;
+      background: #3f3fff;
+      animation: splash-slide 1.2s ease-in-out infinite;
+    }
+    @keyframes splash-slide {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(250%); }
+    }
+    @media (prefers-color-scheme: dark) {
+      #splash {
+        background: #131318;
+        color: #e4e1e9;
+      }
+      #splash .bar { background: rgba(192, 193, 255, 0.2); }
+      #splash .bar::after { background: #c0c1ff; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #splash { transition: none; }
+      #splash .bar::after {
+        animation: none;
+        left: 30%;
+      }
+    }
+  </style>
 </head>
 <body>
+  <div id="splash" role="status" aria-label="Loading FLO Playlists">
+    <div class="name" aria-hidden="true">FLO Playlists</div>
+    <div class="bar" aria-hidden="true"></div>
+  </div>
+  <script>
+    // The engine fires "flutter-first-frame" on window once the app has
+    // drawn; the splash fades out and is removed then.
+    window.addEventListener('flutter-first-frame', function () {
+      var splash = document.getElementById('splash');
+      if (!splash) return;
+      var reduce = window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduce) {
+        splash.remove();
+        return;
+      }
+      splash.classList.add('done');
+      setTimeout(function () { splash.remove(); }, 250);
+    }, { once: true });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

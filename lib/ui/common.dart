@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'motion.dart';
+
 /// Keeps digits the same width so duration columns line up.
 const tabularFigures = [FontFeature.tabularFigures()];
 
@@ -78,11 +80,18 @@ class Cover extends StatelessWidget {
   }
 }
 
-/// Drives the pulse of every [SkeletonBox] below it with one controller.
+/// Drives the shimmer of every [SkeletonBox] below it with one controller.
 ///
-/// The controller is stopped while the platform asks to reduce motion.
+/// One gradient spans the whole scope and slides across it, so the
+/// highlight moves over all placeholders together instead of each box
+/// shimmering on its own (the Flutter cookbook shimmer recipe). While the
+/// platform asks to reduce motion the controller is stopped and the boxes
+/// stay a flat color.
 class SkeletonScope extends StatefulWidget {
   const SkeletonScope({super.key, required this.child});
+
+  /// One sweep of the highlight across the scope.
+  static const period = Duration(milliseconds: 1200);
 
   final Widget child;
 
@@ -92,21 +101,19 @@ class SkeletonScope extends StatefulWidget {
 
 class _SkeletonScopeState extends State<SkeletonScope>
     with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-    lowerBound: 0.45,
-  );
+  // Slides from -0.5 to 1.5 so the highlight band enters and leaves the
+  // scope fully off screen.
+  late final _controller = AnimationController.unbounded(vsync: this);
+  var _animate = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller
-        ..stop()
-        ..value = 1;
+    _animate = !reduceMotion(context);
+    if (!_animate) {
+      _controller.stop();
     } else if (!_controller.isAnimating) {
-      _controller.repeat(reverse: true);
+      _controller.repeat(min: -0.5, max: 1.5, period: SkeletonScope.period);
     }
   }
 
@@ -116,22 +123,54 @@ class _SkeletonScopeState extends State<SkeletonScope>
     super.dispose();
   }
 
+  /// The scope's own box: the first render object below this state.
+  RenderBox? get _box {
+    final box = context.findRenderObject();
+    return box is RenderBox && box.hasSize ? box : null;
+  }
+
   @override
-  Widget build(BuildContext context) =>
-      _SkeletonPulse(animation: _controller, child: widget.child);
+  Widget build(BuildContext context) => _SkeletonShimmer(
+    animation: _controller,
+    animate: _animate,
+    scope: this,
+    child: widget.child,
+  );
 }
 
-class _SkeletonPulse extends InheritedWidget {
-  const _SkeletonPulse({required this.animation, required super.child});
+class _SkeletonShimmer extends InheritedWidget {
+  const _SkeletonShimmer({
+    required this.animation,
+    required this.animate,
+    required this.scope,
+    required super.child,
+  });
 
   final Animation<double> animation;
+  final bool animate;
+  final _SkeletonScopeState scope;
 
   @override
-  bool updateShouldNotify(_SkeletonPulse old) => old.animation != animation;
+  bool updateShouldNotify(_SkeletonShimmer old) =>
+      old.animation != animation || old.animate != animate;
 }
 
-/// Grey placeholder block for skeleton screens. Pulses when placed under a
-/// [SkeletonScope], stays still otherwise.
+/// Moves a gradient sideways by [slide] times the painted width.
+class _SlideGradient extends GradientTransform {
+  const _SlideGradient(this.slide);
+
+  final double slide;
+
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {
+    // Mirror the sweep in right-to-left layouts.
+    final dx = textDirection == TextDirection.rtl ? -slide : slide;
+    return Matrix4.translationValues(bounds.width * dx, 0, 0);
+  }
+}
+
+/// Grey placeholder block for skeleton screens. Shimmers when placed under
+/// a [SkeletonScope], stays still otherwise.
 class SkeletonBox extends StatelessWidget {
   const SkeletonBox({
     super.key,
@@ -146,18 +185,56 @@ class SkeletonBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final base = scheme.surfaceContainerHighest;
     final box = Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        color: base,
         borderRadius: BorderRadius.circular(radius),
       ),
     );
-    final pulse = context
-        .dependOnInheritedWidgetOfExactType<_SkeletonPulse>()
-        ?.animation;
-    return pulse == null ? box : FadeTransition(opacity: pulse, child: box);
+    final shimmer = context
+        .dependOnInheritedWidgetOfExactType<_SkeletonShimmer>();
+    if (shimmer == null || !shimmer.animate) return box;
+
+    final highlight = scheme.surfaceContainerLow;
+    final direction = Directionality.of(context);
+    return AnimatedBuilder(
+      animation: shimmer.animation,
+      child: box,
+      builder: (context, child) => ShaderMask(
+        blendMode: BlendMode.srcATop,
+        shaderCallback: (bounds) {
+          final gradient = LinearGradient(
+            colors: [base, highlight, base],
+            stops: const [0.1, 0.3, 0.4],
+            begin: const Alignment(-1, -0.3),
+            end: const Alignment(1, 0.3),
+            transform: _SlideGradient(shimmer.animation.value),
+          );
+          // Paint the scope-wide gradient, shifted to where this box sits,
+          // so neighbouring boxes show one continuous sweep.
+          final scopeBox = shimmer.scope._box;
+          final self = context.findRenderObject();
+          if (scopeBox == null || self is! RenderBox || !self.attached) {
+            return gradient.createShader(bounds, textDirection: direction);
+          }
+          final offset = self.localToGlobal(Offset.zero, ancestor: scopeBox);
+          return gradient.createShader(
+            Rect.fromLTWH(
+              -offset.dx,
+              -offset.dy,
+              scopeBox.size.width,
+              scopeBox.size.height,
+            ),
+            textDirection: direction,
+          );
+        },
+        child: child,
+      ),
+    );
   }
 }
 

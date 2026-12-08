@@ -3,6 +3,7 @@ import 'package:flo_playlists/l10n/app_localizations.dart';
 import 'package:flo_playlists/main.dart';
 import 'package:flo_playlists/ui/track_details_sheet.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,9 +22,14 @@ Future<void> _open(
   bool isChart = false,
   int? position,
   Locale locale = const Locale('en'),
+  TextScaler textScaler = TextScaler.noScaling,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+        child: child!,
+      ),
       locale: locale,
       localizationsDelegates: FloPlaylistsApp.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -54,6 +60,27 @@ void _mock(
   final messenger = tester.binding.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(channel, handler);
   addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+}
+
+/// Offsets in [text] after which [paragraph] starts a new line.
+List<int> _lineBreaks(RenderParagraph paragraph, String text) {
+  double? top(int i) {
+    final boxes = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: i, extentOffset: i + 1),
+    );
+    return boxes.isEmpty ? null : boxes.first.top;
+  }
+
+  final breaks = <int>[];
+  double? previous = top(0);
+  for (var i = 1; i < text.length; i++) {
+    final current = top(i);
+    if (previous != null && current != null && current > previous) {
+      breaks.add(i);
+    }
+    previous = current ?? previous;
+  }
+  return breaks;
 }
 
 void main() {
@@ -143,5 +170,46 @@ void main() {
         handled ? findsNothing : findsOneWidget,
       );
     });
+  }
+
+  // A label may wrap only at a space (ko "재생 시간"), never inside a word
+  // (ru "Длительность" used to split letter by letter on narrow screens).
+  for (final locale in const [Locale('en'), Locale('ko'), Locale('ru')]) {
+    for (final width in [320.0, 800.0]) {
+      for (final scale in [1.0, 1.5, 2.0]) {
+        testWidgets(
+          'labels do not break mid-word ($locale, width $width, x$scale)',
+          (tester) async {
+            tester.view.physicalSize = Size(width, 800);
+            tester.view.devicePixelRatio = 1;
+            addTearDown(tester.view.reset);
+            await _open(
+              tester,
+              _track,
+              locale: locale,
+              textScaler: TextScaler.linear(scale),
+            );
+            final l10n = lookupAppLocalizations(locale);
+            for (final label in [
+              l10n.trackArtist,
+              l10n.trackAlbum,
+              l10n.trackDuration,
+            ]) {
+              final paragraph = tester.renderObject<RenderParagraph>(
+                find.text(label),
+              );
+              for (final at in _lineBreaks(paragraph, label)) {
+                expect(
+                  label[at - 1] == ' ' || label[at] == ' ',
+                  isTrue,
+                  reason: '"$label" breaks inside a word at $at',
+                );
+              }
+            }
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    }
   }
 }

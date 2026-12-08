@@ -16,6 +16,7 @@ import 'platform/incoming_links.dart';
 import 'ui/app_router.dart';
 import 'ui/common.dart';
 import 'ui/home_page.dart';
+import 'ui/motion.dart';
 import 'ui/strings.dart';
 
 /// Keeps the semantics tree on for the whole web session. Held, never
@@ -170,9 +171,59 @@ class _FloPlaylistsAppState extends State<FloPlaylistsApp> {
     }
   }
 
+  // Android keeps the predictive back gesture and iOS its swipe-back slide
+  // (both from the framework defaults); desktop and web on macOS, Windows or
+  // Linux get the M3 fade-forwards transition instead of the iOS slide or
+  // the older zoom.
+  static final _pageTransitions = PageTransitionsTheme(
+    builders: {
+      ...const PageTransitionsTheme().builders,
+      TargetPlatform.macOS: const FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.windows: const FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.linux: const FadeForwardsPageTransitionsBuilder(),
+    },
+  );
+
+  // M3 corner tokens: medium is 12, extra large (sheets) is 28.
+  static const _medium = BorderRadius.all(Radius.circular(12));
+
+  // Component themes set shape and motion only, never colors: colors come
+  // from the color scheme, so the playlist page's cover-palette AnimatedTheme
+  // recolors them too.
+  static const _buttonStyle = ButtonStyle(animationDuration: Motion.short);
+
   ThemeData _theme(Brightness brightness) => ThemeData(
     colorScheme: ColorScheme.fromSeed(seedColor: _seed, brightness: brightness),
     useMaterial3: true,
+    pageTransitionsTheme: _pageTransitions,
+    bottomSheetTheme: const BottomSheetThemeData(
+      showDragHandle: true,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+    ),
+    popupMenuTheme: const PopupMenuThemeData(
+      position: PopupMenuPosition.under,
+      shape: RoundedRectangleBorder(borderRadius: _medium),
+    ),
+    menuTheme: const MenuThemeData(
+      style: MenuStyle(
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: _medium),
+        ),
+      ),
+    ),
+    chipTheme: const ChipThemeData(
+      shape: RoundedRectangleBorder(borderRadius: _medium),
+    ),
+    filledButtonTheme: const FilledButtonThemeData(style: _buttonStyle),
+    outlinedButtonTheme: const OutlinedButtonThemeData(style: _buttonStyle),
+    textButtonTheme: const TextButtonThemeData(style: _buttonStyle),
+    elevatedButtonTheme: const ElevatedButtonThemeData(style: _buttonStyle),
+    listTileTheme: const ListTileThemeData(
+      shape: RoundedRectangleBorder(borderRadius: _medium),
+    ),
   );
 
   @override

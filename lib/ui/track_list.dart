@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart';
 import 'common.dart';
+import 'motion.dart';
 import 'strings.dart';
 import 'track_details_sheet.dart';
 
@@ -567,19 +569,122 @@ class TrackRow extends StatelessWidget {
       track: t,
       isChart: isChart,
       position: position,
-      child: Semantics(
-        label: [
-          isChart
-              ? l10n.chartPosition(position + 1)
-              : l10n.trackPosition(position + 1),
-          ?l10n.rankSemantics(t.rank),
-          t.title,
-          if (t.artist.trim().isNotEmpty) l10n.byArtist(t.artist),
-          if (t.album.isNotEmpty) l10n.albumSemantics(t.album),
-          if (t.duration != null) l10n.spokenDuration(t.duration!),
-        ].join(', '),
-        excludeSemantics: true,
-        child: row,
+      // Inside the row's MergeSemantics, so the row stays one node.
+      child: _RowEntrance(
+        child: Semantics(
+          label: [
+            isChart
+                ? l10n.chartPosition(position + 1)
+                : l10n.trackPosition(position + 1),
+            ?l10n.rankSemantics(t.rank),
+            t.title,
+            if (t.artist.trim().isNotEmpty) l10n.byArtist(t.artist),
+            if (t.album.isNotEmpty) l10n.albumSemantics(t.album),
+            if (t.duration != null) l10n.spokenDuration(t.duration!),
+          ].join(', '),
+          excludeSemantics: true,
+          child: row,
+        ),
+      ),
+    );
+  }
+}
+
+/// Rows that enter in one frame of one scroll view, counted in build order.
+class _EntranceBatch {
+  var open = true;
+  var next = 0;
+}
+
+/// Fades and lifts a track row into place when the list first shows up.
+///
+/// Only rows built in the same frame as the first row of their scroll view
+/// take part, so the first screenful enters once, one row after another
+/// ([Motion.staggerDelay]). Rows built later, by scrolling or by a search
+/// or filter change, appear at once. Under [reduceMotion], or outside a
+/// scroll view, rows appear at once too.
+class _RowEntrance extends StatefulWidget {
+  const _RowEntrance({required this.child});
+
+  /// How far below its place a row starts.
+  static const lift = 8.0;
+
+  final Widget child;
+
+  @override
+  State<_RowEntrance> createState() => _RowEntranceState();
+}
+
+class _RowEntranceState extends State<_RowEntrance>
+    with SingleTickerProviderStateMixin {
+  static final _batches = Expando<_EntranceBatch>('row entrance');
+
+  /// Null until the first [didChangeDependencies] decides how the row
+  /// enters; the decision is never revisited.
+  Animation<double>? _progress;
+  AnimationController? _controller;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_progress != null) return;
+    final index = _entranceIndex();
+    if (index == null) {
+      _progress = kAlwaysCompleteAnimation;
+      return;
+    }
+    final delay = Motion.staggerDelay(index);
+    final total = delay + Motion.medium;
+    final controller = _controller = AnimationController(
+      vsync: this,
+      duration: total,
+    )..forward();
+    _progress = CurvedAnimation(
+      parent: controller,
+      curve: Interval(
+        delay.inMicroseconds / total.inMicroseconds,
+        1,
+        curve: Motion.enter,
+      ),
+    );
+  }
+
+  /// Place of this row in the entrance, or null when it should not animate.
+  int? _entranceIndex() {
+    if (reduceMotion(context)) return null;
+    final scrollable = Scrollable.maybeOf(context);
+    if (scrollable == null) return null;
+    var batch = _batches[scrollable];
+    if (batch == null) {
+      final created = batch = _batches[scrollable] = _EntranceBatch();
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        created.open = false;
+      });
+    }
+    if (!batch.open) return null;
+    return batch.next++;
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = _progress!;
+    return FadeTransition(
+      opacity: progress,
+      // Screen readers get the row right away, even while it fades in.
+      alwaysIncludeSemantics: true,
+      child: AnimatedBuilder(
+        animation: progress,
+        child: widget.child,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(0, _RowEntrance.lift * (1 - progress.value)),
+          child: child,
+        ),
       ),
     );
   }

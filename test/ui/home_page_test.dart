@@ -185,5 +185,191 @@ void main() {
       expect(find.text('Recent'), findsOneWidget);
       expect(find.widgetWithText(ListTile, '국내 발라드 차트'), findsOneWidget);
     });
+
+    testWidgets('a favorite cover is the hero, its recent twin is not', (
+      tester,
+    ) async {
+      final store = await filledStore();
+      await store.toggleFavorite(store.history.first);
+      await pumpApp(tester, repository: FakeRepository(), history: store);
+
+      final heroes = tester.widgetList<Hero>(find.byType(Hero)).toList();
+      expect(heroes.map((h) => h.tag), [
+        'cover:/detail/chart/3550',
+        'cover:/detail/chart/3550',
+        'cover:/detail/channel/51438',
+      ]);
+      // The closest HeroMode above a hero decides whether it flies.
+      bool enabled(int i) => tester
+          .widget<HeroMode>(
+            find
+                .ancestor(
+                  of: find.byWidget(heroes[i]),
+                  matching: find.byType(HeroMode),
+                )
+                .first,
+          )
+          .enabled;
+      expect([enabled(0), enabled(1), enabled(2)], [true, false, true]);
+    });
+
+    testWidgets('removed row shrinks out before it goes', (tester) async {
+      final store = await filledStore();
+      await pumpApp(tester, repository: FakeRepository(), history: store);
+
+      final remove = find.descendant(
+        of: find.widgetWithText(ListTile, 'Winter'),
+        matching: find.byTooltip('Remove from recent'),
+      );
+      await tester.ensureVisible(remove);
+      await tester.tap(remove);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Winter'), findsOneWidget);
+      expect(tester.hasRunningAnimations, isTrue);
+
+      await settle(tester);
+      expect(find.text('Winter'), findsNothing);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('star icon pops between outline and filled', (tester) async {
+      final store = await filledStore();
+      await pumpApp(tester, repository: FakeRepository(), history: store);
+
+      final row = find.widgetWithText(ListTile, 'Ballads');
+      final star = find.descendant(
+        of: row,
+        matching: find.byTooltip('Add to favorites'),
+      );
+      await tester.ensureVisible(star);
+      await tester.tap(star);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      final recentRow = find.widgetWithText(ListTile, 'Ballads').last;
+      expect(
+        find.descendant(
+          of: recentRow,
+          matching: find.byIcon(Icons.star_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: recentRow,
+          matching: find.byIcon(Icons.star_border_rounded),
+        ),
+        findsOneWidget,
+      );
+
+      await settle(tester);
+      expect(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'Ballads').last,
+          matching: find.byIcon(Icons.star_border_rounded),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('reduced motion: rows and stars change at once', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final store = await filledStore();
+      await pumpApp(tester, repository: FakeRepository(), history: store);
+
+      final star = find.descendant(
+        of: find.widgetWithText(ListTile, 'Ballads'),
+        matching: find.byTooltip('Add to favorites'),
+      );
+      await tester.ensureVisible(star);
+      await tester.tap(star);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byIcon(Icons.star_border_rounded), findsOneWidget);
+      expect(
+        tester
+            .widgetList<HeroMode>(find.byType(HeroMode))
+            .where((m) => m.enabled && m.child is Hero),
+        isEmpty,
+      );
+
+      final remove = find.descendant(
+        of: find.widgetWithText(ListTile, 'Winter'),
+        matching: find.byTooltip('Remove from recent'),
+      );
+      await tester.ensureVisible(remove);
+      await tester.tap(remove);
+      await tester.pump();
+      expect(find.text('Winter'), findsNothing);
+    });
+  });
+
+  group('Entrance', () {
+    testWidgets('chart chips fade in on arrival', (tester) async {
+      final pending = Completer<List<ChartMenuItem>>();
+      await pumpApp(
+        tester,
+        repository: FakeRepository(),
+        chartMenu: FakeChartMenuSource(handler: () => pending.future),
+      );
+      pending.complete(sampleCharts);
+      await tester.pump();
+      await tester.pump();
+
+      double opacity(String name) => tester
+          .widget<FadeTransition>(
+            find
+                .ancestor(
+                  of: find.widgetWithText(ActionChip, name),
+                  matching: find.byType(FadeTransition),
+                )
+                .first,
+          )
+          .opacity
+          .value;
+      final last = sampleCharts.last.name;
+      expect(opacity(last), lessThan(1));
+      expect(tester.hasRunningAnimations, isTrue);
+
+      await settle(tester);
+      expect(opacity(last), 1);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('reduced motion: chart chips show at once', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final pending = Completer<List<ChartMenuItem>>();
+      await pumpApp(
+        tester,
+        repository: FakeRepository(),
+        chartMenu: FakeChartMenuSource(handler: () => pending.future),
+      );
+      pending.complete(sampleCharts);
+      await tester.pump();
+      await tester.pump();
+
+      for (final chart in sampleCharts) {
+        final fade = tester.widget<FadeTransition>(
+          find
+              .ancestor(
+                of: find.widgetWithText(ActionChip, chart.name),
+                matching: find.byType(FadeTransition),
+              )
+              .first,
+        );
+        expect(fade.opacity.value, 1);
+      }
+      expect(tester.hasRunningAnimations, isFalse);
+    });
   });
 }

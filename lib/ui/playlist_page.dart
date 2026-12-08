@@ -13,7 +13,9 @@ import '../data/playlist_repository.dart';
 import '../l10n/app_localizations.dart';
 import 'common.dart';
 import 'export.dart';
+import 'hero_tags.dart';
 import 'home_page.dart';
+import 'motion.dart';
 import 'playlist_view_model.dart';
 import 'strings.dart';
 import 'track_list.dart';
@@ -24,6 +26,10 @@ const _coverDecodeWidth = 600;
 
 const _maxContentWidth = 1280.0;
 const _headerPaneWidth = 360.0;
+
+/// Strength of the cover tint at the top of the header gradient. Kept low
+/// so header text keeps AA contrast on any cover palette.
+const _headerTintAlpha = 0.5;
 
 class PlaylistPage extends StatefulWidget {
   const PlaylistPage({super.key, required this.link, required this.repository});
@@ -157,11 +163,47 @@ class _PlaylistPageState extends State<PlaylistPage> {
     final scheme = _coverScheme;
     return AnimatedTheme(
       data: scheme == null ? theme : theme.copyWith(colorScheme: scheme),
-      child: ListenableBuilder(listenable: _vm, builder: _buildBody),
+      child: ListenableBuilder(
+        listenable: _vm,
+        builder: (context, _) => AnimatedSwitcher(
+          // Cross-fade only, no movement, so it suits reduced motion too.
+          duration: Motion.medium,
+          reverseDuration: Motion.mediumExit,
+          switchInCurve: Motion.enter,
+          switchOutCurve: Motion.exit,
+          layoutBuilder: _switcherLayout,
+          child: KeyedSubtree(
+            key: ValueKey(_vm.status),
+            child: _buildBody(context),
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildBody(BuildContext context, Widget? _) {
+  /// Keeps the outgoing state visible under the incoming one but out of
+  /// reach: no taps, no semantics, no focus. Every child gets the same
+  /// wrappers under its own key, so a child that turns outgoing keeps its
+  /// state instead of being rebuilt.
+  static Widget _switcherLayout(Widget? current, List<Widget> previous) {
+    Widget wrap(Widget child, {required bool active}) => IgnorePointer(
+      key: child.key,
+      ignoring: !active,
+      child: ExcludeSemantics(
+        excluding: !active,
+        child: ExcludeFocus(excluding: !active, child: child),
+      ),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final child in previous) wrap(child, active: false),
+        if (current != null) wrap(current, active: true),
+      ],
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
     final l10n = context.l10n;
     final actions = [
       IconButton(
@@ -424,6 +466,7 @@ class _PlaylistLayoutState extends State<_PlaylistLayout> {
           : width,
     );
     final l10n = context.l10n;
+    final theme = Theme.of(context);
 
     final Widget trackSliver;
     if (vm == null) {
@@ -498,9 +541,18 @@ class _PlaylistLayoutState extends State<_PlaylistLayout> {
             _trackScrollView([
               SliverAppBar(
                 pinned: true,
+                // Same color the header gradient starts from, so the bar
+                // and the header read as one surface.
+                backgroundColor: playlist == null
+                    ? null
+                    : Color.alphaBlend(
+                        _headerTint(theme.colorScheme),
+                        theme.colorScheme.surface,
+                      ),
                 title: AnimatedOpacity(
                   opacity: _showTitle ? 1 : 0,
-                  duration: const Duration(milliseconds: 150),
+                  duration: Motion.short,
+                  curve: Motion.standard,
                   child: Text(playlist?.name ?? ''),
                 ),
                 actions: widget.actions,
@@ -517,7 +569,6 @@ class _PlaylistLayoutState extends State<_PlaylistLayout> {
       );
     }
 
-    final theme = Theme.of(context);
     return _withShortcuts(
       Scaffold(
         appBar: AppBar(actions: widget.actions),
@@ -734,16 +785,38 @@ class _Header extends StatelessWidget {
       final description = l10n.descriptionOf(p);
       final total = p.totalDuration;
       children = [
-        Material(
-          elevation: 6,
-          shadowColor: scheme.shadow.withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(16),
-          child: Cover(
-            url: p.coverUrl,
-            image: coverImage,
-            size: coverSize,
-            radius: 16,
-            semanticLabel: l10n.coverOf(p.name),
+        DecoratedBox(
+          // A soft glow in the cover's own color over a small neutral
+          // shadow. Static: nothing here animates the blur.
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: scheme.primary.withValues(alpha: 0.3),
+                blurRadius: 32,
+                spreadRadius: -4,
+                offset: const Offset(0, 14),
+              ),
+              BoxShadow(
+                color: scheme.shadow.withValues(alpha: 0.2),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          // Reduced motion: no flight, the cover just appears with the page.
+          child: HeroMode(
+            enabled: !reduceMotion(context),
+            child: Hero(
+              tag: playlistCoverHeroTag(p.link),
+              child: Cover(
+                url: p.coverUrl,
+                image: coverImage,
+                size: coverSize,
+                radius: 16,
+                semanticLabel: l10n.coverOf(p.name),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 24),
@@ -790,11 +863,42 @@ class _Header extends StatelessWidget {
       ];
     }
 
-    return Padding(
+    final content = Padding(
       padding: isCentered
           ? const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 24)
-          : const EdgeInsetsDirectional.fromSTEB(32, 16, 24, 32),
+          : const EdgeInsetsDirectional.fromSTEB(20, 16, 24, 32),
       child: Column(crossAxisAlignment: cross, children: children),
     );
+    final Decoration? backdrop = p == null
+        ? null
+        : BoxDecoration(
+            gradient: _headerGradient(scheme),
+            // The wide pane is a card; the phone header runs edge to edge
+            // and continues the tinted app bar.
+            borderRadius: isCentered ? null : BorderRadius.circular(28),
+          );
+    final tinted = backdrop == null
+        ? content
+        : DecoratedBox(decoration: backdrop, child: content);
+    if (isCentered) return tinted;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 0, 12),
+      child: tinted,
+    );
   }
+}
+
+/// Color at the top of the header: the cover's container color, weakened
+/// enough that text over it keeps AA contrast.
+Color _headerTint(ColorScheme scheme) =>
+    scheme.primaryContainer.withValues(alpha: _headerTintAlpha);
+
+/// Fades the cover tint out toward the track list.
+LinearGradient _headerGradient(ColorScheme scheme) {
+  final tint = _headerTint(scheme);
+  return LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [tint, tint.withValues(alpha: 0)],
+  );
 }
