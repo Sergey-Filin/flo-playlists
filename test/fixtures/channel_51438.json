@@ -1,0 +1,202 @@
+{
+ "code": "2000000",
+ "message": "SUCCESS",
+ "data": {
+  "id": 51438,
+  "name": "겨울날 포근한 어쿠스틱 Top 40",
+  "type": "CHNL",
+  "trackCount": 40,
+  "totalCount": 40,
+  "renewTrackCount": 1,
+  "createDateTime": "2023-01-05 15:16:42",
+  "updateDateTime": "2026-12-03 17:29:17",
+  "renewDateTime": "2024-01-18 10:44:11",
+  "imgList": [
+   {
+    "size": 75,
+    "url": "https://cdn.music-flo.com/poc/p/image/channel/rep/20231117/2727dba9e5f543cf95d6d94af313cf28.jpg/dims/resize/75x75/quality/90"
+   },
+   {
+    "size": 140,
+    "url": "https://cdn.music-flo.com/poc/p/image/channel/rep/20231117/2727dba9e5f543cf95d6d94af313cf28.jpg/dims/resize/140x140/quality/90"
+   },
+   {
+    "size": 200,
+    "url": "https://cdn.music-flo.com/poc/p/image/channel/rep/20231117/2727dba9e5f543cf95d6d94af313cf28.jpg/dims/resize/200x200/quality/90"
+   },
+   {
+    "size": 350,
+    "url": "https://cdn.music-flo.com/poc/p/image/channel/rep/20231117/2727dba9e5f543cf95d6d94af313cf28.jpg/dims/resize/350x350/quality/90"
+   },
+   {
+    "size": 500,
+    "url": "https://cdn.music-flo.com/poc/p/image/channel/rep/20231117/2727dba9e5f543cf95d6d94af313cf28.jpg/dims/resize/500x500/quality/90"
+   },
+   {
+    "size": 1000,
+    "url": "https://cdn.music-flo.com/poc/p/image/channel/rep/20231117/2727dba9e5f543cf95d6d94af313cf28.jpg/dims/resize/1000x1000/quality/90"
+   }
+  ],
+  "img": {
+   "urlFormat": "https://cdn.music-flo.com/poc/p/image/channel/rep/20231117/2727dba9e5f543cf95d6d94af313cf28.jpg"
+  },
+  "flacYn": "N",
+  "creator": {
+   "name": "FLO"
+  },
+  "renewYn": "N",
+  "trackList": [
+   {
+    "id": 20272,
+    "agencyId": 36629,
+    "agencyNm": "AURORA with Danal Entertainment",
+    "name": "너에게 난, 나에게 넌",
+    "playTime": "03:43",
+    "holdbackYn": "N",
+    "originTrackYn": "Y",
+    "adultAuthYn": "N",
+    "displayYn": "Y",
+    "downloadYn": "N",
+    "svcStreamingYn": "Y",
+    "svcDrmYn": "Y",
+    "freeYn": "N",
+    "svcFlacYn": "N",
+    "titleYn": "Y",
+    "unReleasedYn": "N",
+    "album": {
+     "id": 2412,
+     "title": "자전거 탄 풍경",
+     "img": {
+      "availableSizeList": [
+       75,
+       140,
+       200,
+       350,
+       500,
+       1000
+      ],
+      "urlFormat": "https://cdn.music-flo.com/image/album/573/000/00/04/400000573_5e65971a.jpg?1583716123139/dims/resize/{size}/quality/90"
+     },
+     "imgList": [
+      {
+       "size": 75,
+       "url": "https://cdn.music-flo.com/image/album/573/000/00/04/400000573_5e65971a.jpg?1583716123139/dims/resize/75x75/quality/90"
+      },
+      {
+       "size": 140,
+       "url": "https://cdn.music-flo.com/image/album/573/000/00/04/400000573_5e65971a.jpg?1583716123139/dims/resize/140x140/quality/90"
+      },
+      {
+       "size": 200,
+       "url": "https://cdn.music-flo.com/image/album/573/000/00/04/400000573_5e65971a.jpg?1583716123139/dims/resize/200x200/quality/90"
+      },
+      {
+       "size": 350,
+       "url": "https://cdn.music-flo.com/image/album/573/000/00/04/400000573_5e65971a.jpg?1583716123139/dims/resize/350x350/quality/90"
+      },
+      {
+       "size": 500,
+       "url": "https://cdn.music-flo.com/image/album/573/000/00/04/400000573_5e65971a.jpg?1583716123139/dims/resize/500x500/quality/90"
+      },
+      {
+       "size": 1000,
+       "url": "https://cdn.music-flo.com/image/album/573/000/00/04/400000573_5e65971a.jpg?1583716123139/dims/resize/1000x1000/quality/90"
+      }
+     ],
+     "releaseYmd": "20011005"
+    },
+    "representationArtist": {
+     "id": 3816,
+     "name": "자전거 탄 풍경"
+    },
+    "artistList": [
+     {
+      "id": 3816,
+      "name": "자전거 탄 풍경"
+     }
+    ],
+    "updateDateTime": "2026-12-08 00:19:36",
+    "fileUpdateDateTime": "2021-12-17 13:47:14",
+    "audioContentYn": "N",
+    "renewYn": "N",
+    "renewDateTime": "2025-11-04 11:32:32"
+   },
+   {
+    "id": 427338161,
+    "agencyId": 2002,
+    "agencyNm": "Sony Music",
+    "name": "언젠가는",
+    "playTime": "04:10",
+    "holdbackYn": "N",
+    "originTrackYn": "Y",
+    "adultAuthYn": "N",
+    "displayYn": "Y",
+    "downloadYn": "N",
+    "svcStreamingYn": "Y",
+    "svcDrmYn": "Y",
+    "freeYn": "N",
+    "svcFlacYn": "N",
+    "titleYn": "Y",
+    "unReleasedYn": "N",
+    "album": {
+     "id": 403254620,
+     "title": "Darkness - 언젠가는",
+     "img": {
+      "availableSizeList": [
+       75,
+       140,
+       200,
+       350,
+       500,
+       1000
+      ],
+      "urlFormat": "https://cdn.music-flo.com/image/album/620/254/03/04/403254620_5d638ef4.jpg?1566805749312/dims/resize/{size}/quality/90"
+     },
+     "imgList": [
+      {
+       "size": 75,
+       "url": "https://cdn.music-flo.com/image/album/620/254/03/04/403254620_5d638ef4.jpg?1566805749312/dims/resize/75x75/quality/90"
+      },
+      {
+       "size": 140,
+       "url": "https://cdn.music-flo.com/image/album/620/254/03/04/403254620_5d638ef4.jpg?1566805749312/dims/resize/140x140/quality/90"
+      },
+      {
+       "size": 200,
+       "url": "https://cdn.music-flo.com/image/album/620/254/03/04/403254620_5d638ef4.jpg?1566805749312/dims/resize/200x200/quality/90"
+      },
+      {
+       "size": 350,
+       "url": "https://cdn.music-flo.com/image/album/620/254/03/04/403254620_5d638ef4.jpg?1566805749312/dims/resize/350x350/quality/90"
+      },
+      {
+       "size": 500,
+       "url": "https://cdn.music-flo.com/image/album/620/254/03/04/403254620_5d638ef4.jpg?1566805749312/dims/resize/500x500/quality/90"
+      },
+      {
+       "size": 1000,
+       "url": "https://cdn.music-flo.com/image/album/620/254/03/04/403254620_5d638ef4.jpg?1566805749312/dims/resize/1000x1000/quality/90"
+      }
+     ],
+     "releaseYmd": "19930101"
+    },
+    "representationArtist": {
+     "id": 2472,
+     "name": "이상은"
+    },
+    "artistList": [
+     {
+      "id": 2472,
+      "name": "이상은"
+     }
+    ],
+    "updateDateTime": "2026-12-08 00:19:55",
+    "fileUpdateDateTime": "2020-03-04 17:08:28",
+    "audioContentYn": "N",
+    "renewYn": "N",
+    "renewDateTime": "2025-11-04 11:32:32"
+   }
+  ]
+ },
+ "traceId": "CNC20261208205441518"
+}

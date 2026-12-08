@@ -1,0 +1,109 @@
+name: CI
+
+# Action majors checked 2026-12-08 against `gh api repos/<repo>/releases/latest`
+# and each action's README: actions/checkout v7.0.1, subosito/flutter-action
+# v2.23.0, actions/upload-artifact v7.0.2.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Analyze, test, build web
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # flutter-version-file needs an exact `environment: flutter:` version
+      # in pubspec.yaml (pinned to 3.50.1).
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Unit and widget tests
+        run: flutter test --exclude-tags golden
+
+      - name: Integration test (flutter-tester, headless)
+        run: flutter test integration_test/app_test.dart -d flutter-tester
+
+      # --wasm emits the wasm build plus a dart2js/CanvasKit fallback.
+      - name: Build web (wasm)
+        run: flutter build web --wasm
+
+  goldens:
+    name: Golden tests (ubuntu reference)
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Goldens depend on font rendering. Reference images must come from this
+    # runner (see regenerate-goldens); until then a mismatch must not fail CI.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: Golden tests
+        run: flutter test --tags golden --run-skipped
+
+      - name: Upload golden failures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-failures
+          path: test/**/failures/
+          if-no-files-found: ignore
+
+  regenerate-goldens:
+    name: Regenerate goldens on ubuntu
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: Update goldens
+        run: flutter test --tags golden --run-skipped --update-goldens
+
+      # Download the artifact and commit test/goldens by hand.
+      - name: Upload regenerated goldens
+        uses: actions/upload-artifact@v7
+        with:
+          name: goldens-ubuntu
+          path: test/goldens
+          if-no-files-found: error

@@ -1,0 +1,202 @@
+{
+ "code": "2000000",
+ "data": {
+  "id": 3550,
+  "name": "국내 발라드 차트",
+  "type": "RANK_CHART",
+  "imgList": null,
+  "totalCount": 100,
+  "createDateTime": null,
+  "updateDateTime": null,
+  "likeYn": null,
+  "trackList": [
+   {
+    "id": 568152509,
+    "name": "이 밤을 빌려 말해요",
+    "updateDateTime": "2026-12-08 00:25:41",
+    "representationArtist": {
+     "id": 406705114,
+     "name": "PLAVE",
+     "type": "ARTIST"
+    },
+    "artistList": [
+     {
+      "id": 406705114,
+      "name": "PLAVE",
+      "type": "ARTIST"
+     }
+    ],
+    "album": {
+     "type": "ALBUM",
+     "id": 447921948,
+     "imgList": [
+      {
+       "size": 75,
+       "url": "https://cdn.music-flo.com/image/v2/album/948/921/47/04/447921948_1884acfc2eaafd4f_s.jpg?1766727155169/dims/resize/75x75/quality/90"
+      },
+      {
+       "size": 140,
+       "url": "https://cdn.music-flo.com/image/v2/album/948/921/47/04/447921948_1884acfc2eaafd4f_s.jpg?1766727155169/dims/resize/140x140/quality/90"
+      },
+      {
+       "size": 200,
+       "url": "https://cdn.music-flo.com/image/v2/album/948/921/47/04/447921948_1884acfc2eaafd4f_s.jpg?1766727155169/dims/resize/200x200/quality/90"
+      },
+      {
+       "size": 350,
+       "url": "https://cdn.music-flo.com/image/v2/album/948/921/47/04/447921948_1884acfc2eaafd4f_s.jpg?1766727155169/dims/resize/350x350/quality/90"
+      },
+      {
+       "size": 500,
+       "url": "https://cdn.music-flo.com/image/v2/album/948/921/47/04/447921948_1884acfc2eaafd4f_s.jpg?1766727155169/dims/resize/500x500/quality/90"
+      },
+      {
+       "size": 1000,
+       "url": "https://cdn.music-flo.com/image/v2/album/948/921/47/04/447921948_1884acfc2eaafd4f_s.jpg?1766727155169/dims/resize/1000x1000/quality/90"
+      }
+     ],
+     "title": "이 밤을 빌려 말해요 (오늘 밤, 세계에서 이 사랑이 사라진다 해도 X PLAVE)",
+     "releaseYmd": "20251229"
+    },
+    "rank": {
+     "newYn": "N",
+     "rankBadge": 0
+    },
+    "agencyId": 1124,
+    "fileUpdateDateTime": "2025-12-26 14:33:12",
+    "freeYn": "N",
+    "displayYn": "Y",
+    "adultAuthYn": "N",
+    "svcDrmYn": "N",
+    "svcStreamingYn": "Y",
+    "unReleasedYn": "N"
+   },
+   {
+    "id": 516706177,
+    "name": "내게 사랑이 뭐냐고 물어본다면",
+    "updateDateTime": "2026-12-08 00:21:42",
+    "representationArtist": {
+     "id": 80137715,
+     "name": "로이킴",
+     "type": "ARTIST"
+    },
+    "artistList": [
+     {
+      "id": 80137715,
+      "name": "로이킴",
+      "type": "ARTIST"
+     }
+    ],
+    "album": {
+     "type": "ALBUM",
+     "id": 429855082,
+     "imgList": [
+      {
+       "size": 75,
+       "url": "https://cdn.music-flo.com/image/v2/album/082/855/29/04/429855082_17fe3da863b9032d_s.jpg?1728887107509/dims/resize/75x75/quality/90"
+      },
+      {
+       "size": 140,
+       "url": "https://cdn.music-flo.com/image/v2/album/082/855/29/04/429855082_17fe3da863b9032d_s.jpg?1728887107509/dims/resize/140x140/quality/90"
+      },
+      {
+       "size": 200,
+       "url": "https://cdn.music-flo.com/image/v2/album/082/855/29/04/429855082_17fe3da863b9032d_s.jpg?1728887107509/dims/resize/200x200/quality/90"
+      },
+      {
+       "size": 350,
+       "url": "https://cdn.music-flo.com/image/v2/album/082/855/29/04/429855082_17fe3da863b9032d_s.jpg?1728887107509/dims/resize/350x350/quality/90"
+      },
+      {
+       "size": 500,
+       "url": "https://cdn.music-flo.com/image/v2/album/082/855/29/04/429855082_17fe3da863b9032d_s.jpg?1728887107509/dims/resize/500x500/quality/90"
+      },
+      {
+       "size": 1000,
+       "url": "https://cdn.music-flo.com/image/v2/album/082/855/29/04/429855082_17fe3da863b9032d_s.jpg?1728887107509/dims/resize/1000x1000/quality/90"
+      }
+     ],
+     "title": "내게 사랑이 뭐냐고 물어본다면",
+     "releaseYmd": "20241016"
+    },
+    "rank": {
+     "newYn": "N",
+     "rankBadge": 0
+    },
+    "agencyId": 157,
+    "fileUpdateDateTime": "2024-10-14 15:25:30",
+    "freeYn": "N",
+    "displayYn": "Y",
+    "adultAuthYn": "N",
+    "svcDrmYn": "Y",
+    "svcStreamingYn": "Y",
+    "unReleasedYn": "N"
+   },
+   {
+    "id": 558421855,
+    "name": "Good Goodbye",
+    "updateDateTime": "2026-12-08 00:14:13",
+    "representationArtist": {
+     "id": 80177861,
+     "name": "화사 (HWASA)",
+     "type": "ARTIST"
+    },
+    "artistList": [
+     {
+      "id": 80177861,
+      "name": "화사 (HWASA)",
+      "type": "ARTIST"
+     }
+    ],
+    "album": {
+     "type": "ALBUM",
+     "id": 444501769,
+     "imgList": [
+      {
+       "size": 75,
+       "url": "https://cdn.music-flo.com/image/v2/album/769/501/44/04/444501769_186e4634b49961b6_s.jpg?1760421698927/dims/resize/75x75/quality/90"
+      },
+      {
+       "size": 140,
+       "url": "https://cdn.music-flo.com/image/v2/album/769/501/44/04/444501769_186e4634b49961b6_s.jpg?1760421698927/dims/resize/140x140/quality/90"
+      },
+      {
+       "size": 200,
+       "url": "https://cdn.music-flo.com/image/v2/album/769/501/44/04/444501769_186e4634b49961b6_s.jpg?1760421698927/dims/resize/200x200/quality/90"
+      },
+      {
+       "size": 350,
+       "url": "https://cdn.music-flo.com/image/v2/album/769/501/44/04/444501769_186e4634b49961b6_s.jpg?1760421698927/dims/resize/350x350/quality/90"
+      },
+      {
+       "size": 500,
+       "url": "https://cdn.music-flo.com/image/v2/album/769/501/44/04/444501769_186e4634b49961b6_s.jpg?1760421698927/dims/resize/500x500/quality/90"
+      },
+      {
+       "size": 1000,
+       "url": "https://cdn.music-flo.com/image/v2/album/769/501/44/04/444501769_186e4634b49961b6_s.jpg?1760421698927/dims/resize/1000x1000/quality/90"
+      }
+     ],
+     "title": "Good Goodbye",
+     "releaseYmd": "20251015"
+    },
+    "rank": {
+     "newYn": "N",
+     "rankBadge": 0
+    },
+    "agencyId": 1124,
+    "fileUpdateDateTime": "2025-10-18 03:17:25",
+    "freeYn": "N",
+    "displayYn": "Y",
+    "adultAuthYn": "N",
+    "svcDrmYn": "N",
+    "svcStreamingYn": "Y",
+    "unReleasedYn": "N"
+   }
+  ],
+  "basedOnUpdate": "11/30 ~ 12/07",
+  "description": null,
+  "tasteMix": null
+ },
+ "traceId": "DIS20261208205357940"
+}

@@ -1,0 +1,214 @@
+name: Release builds
+
+# Action majors: checkout v7, flutter-action v2, upload-artifact v7 as in
+# ci.yml. actions/setup-java v6 checked 2026-12-08: latest release v6.3.0
+# (gh api repos/actions/setup-java/releases/latest) and its README examples.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build web (JS)
+        run: flutter build web --release
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: build/web
+          if-no-files-found: error
+
+      # Same output folder, so the wasm build runs after the JS upload.
+      - name: Build web (wasm)
+        run: flutter build web --release --wasm
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-wasm
+          path: build/web
+          if-no-files-found: error
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - run: flutter pub get
+
+      # Demo build: release artifacts are signed with the debug key from
+      # android/app/build.gradle. Use a real keystore before publishing.
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Build App Bundle
+        run: flutter build appbundle --release
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
+  ios:
+    name: iOS (unsigned)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - run: flutter pub get
+
+      # Unsigned build. Installing on a device needs signing with an
+      # Apple Developer account (certificate + provisioning profile).
+      - name: Build iOS
+        run: flutter build ios --release --no-codesign
+
+      - name: Zip Runner.app
+        run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app build/ios/Runner-unsigned.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios-unsigned
+          path: build/ios/Runner-unsigned.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build macOS
+        run: flutter build macos --release
+
+      # App name comes from PRODUCT_NAME in macos/Runner/Configs/AppInfo.xcconfig.
+      - name: Zip app
+        run: ditto -c -k --keepParent build/macos/Build/Products/Release/flo_playlists.app build/macos/flo_playlists-macos.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: build/macos/flo_playlists-macos.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      # The repo has no windows/ folder yet. Generate it on the runner;
+      # commit a real windows/ folder to customize the Windows runner.
+      - name: Add Windows platform
+        run: flutter create --platforms=windows .
+
+      - run: flutter pub get
+
+      - name: Build Windows
+        run: flutter build windows --release
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: build/windows/x64/runner/Release
+          if-no-files-found: error
+
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      # Package list from docs.flutter.dev/platform-integration/linux/setup
+      # (fetched 2026-12-08).
+      - name: Install Linux build deps
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      # The repo has no linux/ folder yet. Generate it on the runner;
+      # commit a real linux/ folder to customize the Linux runner.
+      - name: Add Linux platform
+        run: flutter create --platforms=linux .
+
+      - run: flutter pub get
+
+      - name: Build Linux
+        run: flutter build linux --release
+
+      - name: Tar bundle
+        run: tar -czf build/flo_playlists-linux-x64.tar.gz -C build/linux/x64/release bundle
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: build/flo_playlists-linux-x64.tar.gz
+          if-no-files-found: error

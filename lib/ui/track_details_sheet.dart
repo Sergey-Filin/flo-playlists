@@ -1,0 +1,219 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../data/models.dart';
+import 'common.dart';
+import 'strings.dart';
+
+/// FLO web page of a track, the same address FLO's own site links to.
+Uri floTrackUrl(Track track) =>
+    Uri.parse('https://www.music-flo.com/detail/track/${track.id}/details');
+
+/// Shows title, artist, album and duration of [track] in a modal bottom
+/// sheet, with "Open track in FLO" and "Copy title" actions.
+///
+/// [position] is the 1-based row number; charts ([isChart]) show it as a
+/// rank together with the rank change.
+Future<void> showTrackDetails(
+  BuildContext context,
+  Track track, {
+  bool isChart = false,
+  int? position,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) =>
+        TrackDetailsSheet(track: track, isChart: isChart, position: position),
+  );
+}
+
+class TrackDetailsSheet extends StatelessWidget {
+  const TrackDetailsSheet({
+    super.key,
+    required this.track,
+    this.isChart = false,
+    this.position,
+  });
+
+  final Track track;
+  final bool isChart;
+  final int? position;
+
+  // Actions close the sheet first, then report through the messenger of
+  // the page below, so the snack bar is not hidden behind the sheet.
+  Future<void> _openInFlo(BuildContext context) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    Navigator.of(context).pop();
+    bool opened;
+    try {
+      opened = await launchUrl(
+        floTrackUrl(track),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened) _snack(messenger, l10n.openInFloFailed);
+  }
+
+  Future<void> _copyTitle(BuildContext context) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    Navigator.of(context).pop();
+    await Clipboard.setData(ClipboardData(text: track.title));
+    _snack(messenger, l10n.titleCopied);
+  }
+
+  static void _snack(ScaffoldMessengerState? messenger, String text) {
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final artist = track.artist.trim();
+    final album = track.album.trim();
+    final duration = track.duration;
+
+    final positionText = position == null
+        ? null
+        : [
+            isChart
+                ? l10n.chartPosition(position!)
+                : l10n.trackPosition(position!),
+            if (isChart) ?l10n.rankSemantics(track.rank),
+          ].join(', ');
+
+    final rows = [
+      if (artist.isNotEmpty) _DetailRow(label: l10n.trackArtist, value: artist),
+      if (album.isNotEmpty) _DetailRow(label: l10n.trackAlbum, value: album),
+      if (duration != null)
+        _DetailRow(
+          label: l10n.trackDuration,
+          value: formatTrackDuration(duration),
+          semanticsValue: l10n.spokenDuration(duration),
+        ),
+    ];
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              l10n.trackDetails,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: Cover(url: track.coverUrl, size: 72, radius: 8),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SelectableText(
+                      track.title,
+                      style: theme.textTheme.titleLarge,
+                    ),
+                    if (positionText != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        positionText,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (rows.isNotEmpty) ...[const SizedBox(height: 16), ...rows],
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: () => _openInFlo(context),
+                icon: const Icon(Icons.open_in_new_rounded),
+                label: Text(l10n.openTrackInFlo),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _copyTitle(context),
+                icon: const Icon(Icons.copy_rounded),
+                label: Text(l10n.copyTitle),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({
+    required this.label,
+    required this.value,
+    this.semanticsValue,
+  });
+
+  final String label;
+  final String value;
+  final String? semanticsValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: MergeSemantics(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 96,
+              child: Text(
+                label,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                value,
+                semanticsLabel: semanticsValue,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontFeatures: tabularFigures,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

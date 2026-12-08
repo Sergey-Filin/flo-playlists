@@ -1,0 +1,8 @@
+# Golden tests are skipped by default: their reference images come from the
+# ubuntu CI runner and do not match font rendering on other platforms.
+# Run them with: flutter test --tags golden --run-skipped
+# (an exclude_tags entry here could not be undone by --tags, because
+# package:test unions config and command-line exclusions).
+tags:
+  golden:
+    skip: "Golden tests run only with --tags golden --run-skipped (ubuntu CI references)."

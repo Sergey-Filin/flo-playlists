@@ -1,0 +1,22 @@
+{
+  "code": "2000000",
+  "message": "",
+  "data": {
+    "popularityChart": [
+      {"id": 1, "name": "FLO 차트"},
+      {"id": 3550, "name": "국내 발라드"}
+    ],
+    "chart": {
+      "id": 3550,
+      "name": "국내 발라드 차트",
+      "type": "RANK_CHART",
+      "totalCount": 100,
+      "createDateTime": "2018-09-12 10:40:32",
+      "updateDateTime": "2026-12-08 00:06:56",
+      "likeYn": null,
+      "basedOnUpdate": "11/30 ~ 12/07",
+      "description": null,
+      "tasteMix": null
+    }
+  }
+}

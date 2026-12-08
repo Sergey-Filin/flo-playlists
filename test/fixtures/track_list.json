@@ -1,0 +1,222 @@
+{
+    "code": "2000000",
+    "message": "SUCCESS",
+    "traceId": "MA2202612082056327e0",
+    "data": {
+        "list": [
+            {
+                "id": 568152509,
+                "agencyId": 1124,
+                "name": "이 밤을 빌려 말해요",
+                "playTime": "03:00",
+                "subtractQty": "1",
+                "holdbackYn": "N",
+                "originTrackYn": "N",
+                "adultAuthYn": "N",
+                "displayYn": "Y",
+                "downloadYn": "N",
+                "likeYn": "N",
+                "dislikeYn": "N",
+                "svcStreamingYn": "Y",
+                "svcDrmYn": "N",
+                "freeYn": "N",
+                "svcFlacYn": "N",
+                "titleYn": "Y",
+                "unReleasedYn": "N",
+                "audioContentYn": "N",
+                "allowCoverYn": "N",
+                "dispStartDtime": "2025-12-29 18:00:00",
+                "createDateTime": "2025-12-26 14:56:33",
+                "updateDateTime": "2026-12-08 00:25:41",
+                "fileUpdateDateTime": "2025-12-26 14:33:12",
+                "artistList": [
+                    {
+                        "id": 406705114,
+                        "name": "PLAVE"
+                    }
+                ],
+                "album": {
+                    "id": 447921948,
+                    "title": "이 밤을 빌려 말해요 (오늘 밤, 세계에서 이 사랑이 사라진다 해도 X PLAVE)",
+                    "releaseYmd": "20251229",
+                    "genreStyle": "발라드",
+                    "albumType": "SL",
+                    "albumTypeStr": "싱글",
+                    "imgList": [
+                        {
+                            "size": 75,
+                            "url": "https://cdn.music-flo.com/image/v2/album/948/921/47/04/447921948_1884acfc2eaafd4f_s.jpg?1766727155169/dims/resize/75x75/quality/90"
+                        },
+                        {
+                            "size": 140,
+                            "url": "https://cdn.music-flo.com/image/v2/album/948/921/47/04/447921948_1884acfc2eaafd4f_s.jpg?1766727155169/dims/resize/140x140/quality/90"
+                        },
+                        {
+                            "size": 200,
+                            "url": "https://cdn.music-flo.com/image/v2/album/948/921/47/04/447921948_1884acfc2eaafd4f_s.jpg?1766727155169/dims/resize/200x200/quality/90"
+                        },
+                        {
+                            "size": 350,
+                            "url": "https://cdn.music-flo.com/image/v2/album/948/921/47/04/447921948_1884acfc2eaafd4f_s.jpg?1766727155169/dims/resize/350x350/quality/90"
+                        },
+                        {
+                            "size": 500,
+                            "url": "https://cdn.music-flo.com/image/v2/album/948/921/47/04/447921948_1884acfc2eaafd4f_s.jpg?1766727155169/dims/resize/500x500/quality/90"
+                        },
+                        {
+                            "size": 1000,
+                            "url": "https://cdn.music-flo.com/image/v2/album/948/921/47/04/447921948_1884acfc2eaafd4f_s.jpg?1766727155169/dims/resize/1000x1000/quality/90"
+                        }
+                    ]
+                },
+                "representationArtist": {
+                    "id": 406705114,
+                    "name": "PLAVE"
+                },
+                "hasVideoYn": "N"
+            },
+            {
+                "id": 516706177,
+                "agencyId": 157,
+                "name": "내게 사랑이 뭐냐고 물어본다면",
+                "playTime": "03:43",
+                "subtractQty": "1",
+                "holdbackYn": "N",
+                "originTrackYn": "Y",
+                "adultAuthYn": "N",
+                "displayYn": "Y",
+                "downloadYn": "N",
+                "likeYn": "N",
+                "dislikeYn": "N",
+                "svcStreamingYn": "Y",
+                "svcDrmYn": "Y",
+                "freeYn": "N",
+                "svcFlacYn": "N",
+                "titleYn": "Y",
+                "unReleasedYn": "N",
+                "audioContentYn": "N",
+                "allowCoverYn": "N",
+                "dispStartDtime": "2024-10-16 18:00:00",
+                "createDateTime": "2024-10-15 10:15:45",
+                "updateDateTime": "2026-12-08 00:21:42",
+                "fileUpdateDateTime": "2024-10-14 15:25:30",
+                "artistList": [
+                    {
+                        "id": 80137715,
+                        "name": "로이킴"
+                    }
+                ],
+                "album": {
+                    "id": 429855082,
+                    "title": "내게 사랑이 뭐냐고 물어본다면",
+                    "releaseYmd": "20241016",
+                    "genreStyle": "발라드",
+                    "albumType": "SL",
+                    "albumTypeStr": "싱글",
+                    "imgList": [
+                        {
+                            "size": 75,
+                            "url": "https://cdn.music-flo.com/image/v2/album/082/855/29/04/429855082_17fe3da863b9032d_s.jpg?1728887107509/dims/resize/75x75/quality/90"
+                        },
+                        {
+                            "size": 140,
+                            "url": "https://cdn.music-flo.com/image/v2/album/082/855/29/04/429855082_17fe3da863b9032d_s.jpg?1728887107509/dims/resize/140x140/quality/90"
+                        },
+                        {
+                            "size": 200,
+                            "url": "https://cdn.music-flo.com/image/v2/album/082/855/29/04/429855082_17fe3da863b9032d_s.jpg?1728887107509/dims/resize/200x200/quality/90"
+                        },
+                        {
+                            "size": 350,
+                            "url": "https://cdn.music-flo.com/image/v2/album/082/855/29/04/429855082_17fe3da863b9032d_s.jpg?1728887107509/dims/resize/350x350/quality/90"
+                        },
+                        {
+                            "size": 500,
+                            "url": "https://cdn.music-flo.com/image/v2/album/082/855/29/04/429855082_17fe3da863b9032d_s.jpg?1728887107509/dims/resize/500x500/quality/90"
+                        },
+                        {
+                            "size": 1000,
+                            "url": "https://cdn.music-flo.com/image/v2/album/082/855/29/04/429855082_17fe3da863b9032d_s.jpg?1728887107509/dims/resize/1000x1000/quality/90"
+                        }
+                    ]
+                },
+                "representationArtist": {
+                    "id": 80137715,
+                    "name": "로이킴"
+                },
+                "hasVideoYn": "N"
+            },
+            {
+                "id": 558421855,
+                "agencyId": 1124,
+                "name": "Good Goodbye",
+                "playTime": "03:43",
+                "subtractQty": "1",
+                "holdbackYn": "N",
+                "originTrackYn": "N",
+                "adultAuthYn": "N",
+                "displayYn": "Y",
+                "downloadYn": "N",
+                "likeYn": "N",
+                "dislikeYn": "N",
+                "svcStreamingYn": "Y",
+                "svcDrmYn": "N",
+                "freeYn": "N",
+                "svcFlacYn": "N",
+                "titleYn": "Y",
+                "unReleasedYn": "N",
+                "audioContentYn": "N",
+                "allowCoverYn": "N",
+                "dispStartDtime": "2025-10-15 18:00:00",
+                "createDateTime": "2025-10-14 16:27:46",
+                "updateDateTime": "2026-12-08 00:14:13",
+                "fileUpdateDateTime": "2025-10-18 03:17:25",
+                "artistList": [
+                    {
+                        "id": 80177861,
+                        "name": "화사 (HWASA)"
+                    }
+                ],
+                "album": {
+                    "id": 444501769,
+                    "title": "Good Goodbye",
+                    "releaseYmd": "20251015",
+                    "genreStyle": "발라드",
+                    "albumType": "SL",
+                    "albumTypeStr": "싱글",
+                    "imgList": [
+                        {
+                            "size": 75,
+                            "url": "https://cdn.music-flo.com/image/v2/album/769/501/44/04/444501769_186e4634b49961b6_s.jpg?1760421698927/dims/resize/75x75/quality/90"
+                        },
+                        {
+                            "size": 140,
+                            "url": "https://cdn.music-flo.com/image/v2/album/769/501/44/04/444501769_186e4634b49961b6_s.jpg?1760421698927/dims/resize/140x140/quality/90"
+                        },
+                        {
+                            "size": 200,
+                            "url": "https://cdn.music-flo.com/image/v2/album/769/501/44/04/444501769_186e4634b49961b6_s.jpg?1760421698927/dims/resize/200x200/quality/90"
+                        },
+                        {
+                            "size": 350,
+                            "url": "https://cdn.music-flo.com/image/v2/album/769/501/44/04/444501769_186e4634b49961b6_s.jpg?1760421698927/dims/resize/350x350/quality/90"
+                        },
+                        {
+                            "size": 500,
+                            "url": "https://cdn.music-flo.com/image/v2/album/769/501/44/04/444501769_186e4634b49961b6_s.jpg?1760421698927/dims/resize/500x500/quality/90"
+                        },
+                        {
+                            "size": 1000,
+                            "url": "https://cdn.music-flo.com/image/v2/album/769/501/44/04/444501769_186e4634b49961b6_s.jpg?1760421698927/dims/resize/1000x1000/quality/90"
+                        }
+                    ]
+                },
+                "representationArtist": {
+                    "id": 80177861,
+                    "name": "화사 (HWASA)"
+                },
+                "hasVideoYn": "N"
+            }
+        ]
+    }
+}
