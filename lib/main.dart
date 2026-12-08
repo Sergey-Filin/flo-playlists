@@ -1,23 +1,27 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:animations/animations.dart';
+import 'package:flo_playlists/data/chart_menu.dart';
+import 'package:flo_playlists/data/flo_api.dart';
+import 'package:flo_playlists/data/flo_link.dart';
+import 'package:flo_playlists/data/history_store.dart';
+import 'package:flo_playlists/data/language_settings.dart';
+import 'package:flo_playlists/data/playlist_repository.dart';
+import 'package:flo_playlists/l10n/app_localizations.dart';
+import 'package:flo_playlists/platform/incoming_links.dart';
+import 'package:flo_playlists/ui/app_router.dart';
+import 'package:flo_playlists/ui/common.dart';
+import 'package:flo_playlists/ui/home_page.dart';
+import 'package:flo_playlists/ui/language_menu.dart';
+import 'package:flo_playlists/ui/motion.dart';
+import 'package:flo_playlists/ui/strings.dart';
+import 'package:flutter/foundation.dart'
+    show LicenseEntryWithLineBreaks, LicenseRegistry, kIsWeb;
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'data/chart_menu.dart';
-import 'data/flo_api.dart';
-import 'data/flo_link.dart';
-import 'data/history_store.dart';
-import 'data/playlist_repository.dart';
-import 'l10n/app_localizations.dart';
-import 'platform/incoming_links.dart';
-import 'ui/app_router.dart';
-import 'ui/common.dart';
-import 'ui/home_page.dart';
-import 'ui/motion.dart';
-import 'ui/strings.dart';
 
 /// Keeps the semantics tree on for the whole web session. Held, never
 /// disposed: disposing it would let the engine turn semantics off again.
@@ -25,10 +29,14 @@ import 'ui/strings.dart';
 // ignore: unused_element
 SemanticsHandle? _webSemantics;
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Lets http://host/detail/chart/3550 deep-link on the web (no-op elsewhere).
   usePathUrlStrategy();
+  LicenseRegistry.addLicense(() async* {
+    final text = await rootBundle.loadString('assets/fonts/pretendard/OFL.txt');
+    yield LicenseEntryWithLineBreaks(const ['Pretendard'], text);
+  });
   if (kIsWeb) {
     // Flutter web builds no semantics tree until a screen reader user finds
     // the hidden "Enable accessibility" button. Turning it on at startup
@@ -39,7 +47,16 @@ void main() {
     _webSemantics = SemanticsBinding.instance.ensureSemantics();
   }
   final api = FloApi();
-  final history = HistoryStore(SharedPreferencesHistoryBackend());
+  final storage = SharedPreferencesHistoryBackend();
+  final history = HistoryStore(storage);
+  final language = LanguageSettings(
+    storage,
+    // On the web, /detail/chart/3550?lang=ko opens in Korean for this
+    // session. Uri.base is the page URL there; on native it is a file path.
+    sessionLanguage: kIsWeb ? languageFromUri(Uri.base) : null,
+  );
+  // Awaited, so the first frame is already in the saved language.
+  await language.load();
   // Not awaited: the home screen shows the lists once they are read.
   unawaited(history.load());
   runApp(
@@ -47,6 +64,7 @@ void main() {
       repository: PlaylistRepository(api, history: history),
       chartMenu: api,
       history: history,
+      language: language,
       incomingLinks: IncomingLinks.platform(),
     ),
   );
@@ -59,6 +77,7 @@ class FloPlaylistsApp extends StatefulWidget {
     this.chartMenu,
     this.history,
     this.incomingLinks,
+    this.language,
     this.locale,
   });
 
@@ -77,7 +96,11 @@ class FloPlaylistsApp extends StatefulWidget {
   /// disposed when the app goes away or when a different one replaces it.
   final IncomingLinks? incomingLinks;
 
-  /// Forces a locale; null follows the device.
+  /// The interface language picked in the app. When given, it decides the
+  /// locale and [locale] is ignored. Not owned: the caller disposes it.
+  final LanguageSettings? language;
+
+  /// Forces a locale when there is no [language]; null follows the device.
   final Locale? locale;
 
   /// Localization delegates for this app.
@@ -112,9 +135,11 @@ class _FloPlaylistsAppState extends State<FloPlaylistsApp> {
     final links = widget.incomingLinks;
     if (links != null) {
       _listen(links);
-      links.initialText().then((text) {
-        if (text != null && mounted) _onSharedText(text);
-      }, onError: (Object _) {});
+      unawaited(
+        links.initialText().then((text) {
+          if (text != null && mounted) _onSharedText(text);
+        }, onError: (Object _) {}),
+      );
     }
   }
 
@@ -126,7 +151,7 @@ class _FloPlaylistsAppState extends State<FloPlaylistsApp> {
   void didUpdateWidget(FloPlaylistsApp oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.incomingLinks != oldWidget.incomingLinks) {
-      _shares?.cancel();
+      unawaited(_shares?.cancel());
       _shares = null;
       oldWidget.incomingLinks?.dispose();
       // The launch text belongs to the first source only.
@@ -146,7 +171,7 @@ class _FloPlaylistsAppState extends State<FloPlaylistsApp> {
 
   @override
   void dispose() {
-    _shares?.cancel();
+    unawaited(_shares?.cancel());
     widget.incomingLinks?.dispose();
     _router.dispose();
     super.dispose();
@@ -172,15 +197,16 @@ class _FloPlaylistsAppState extends State<FloPlaylistsApp> {
   }
 
   // Android keeps the predictive back gesture and iOS its swipe-back slide
-  // (both from the framework defaults); desktop and web on macOS, Windows or
-  // Linux get the M3 fade-forwards transition instead of the iOS slide or
-  // the older zoom.
+  // (both from the framework defaults). Desktop, and web on a macOS, Windows
+  // or Linux host, get the M3 shared axis (x) transition: home -> playlist is
+  // a step forward in one hierarchy, and the slide direction says so (and
+  // reverses on back). Fade through is meant for unrelated destinations.
   static final _pageTransitions = PageTransitionsTheme(
     builders: {
       ...const PageTransitionsTheme().builders,
-      TargetPlatform.macOS: const FadeForwardsPageTransitionsBuilder(),
-      TargetPlatform.windows: const FadeForwardsPageTransitionsBuilder(),
-      TargetPlatform.linux: const FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.macOS: const _SharedAxisPageTransitions(),
+      TargetPlatform.windows: const _SharedAxisPageTransitions(),
+      TargetPlatform.linux: const _SharedAxisPageTransitions(),
     },
   );
 
@@ -194,6 +220,10 @@ class _FloPlaylistsAppState extends State<FloPlaylistsApp> {
 
   ThemeData _theme(Brightness brightness) => ThemeData(
     colorScheme: ColorScheme.fromSeed(seedColor: _seed, brightness: brightness),
+    // Bundled, so Hangul track names, Russian and English UI share one face
+    // on every platform. It has full Russian Cyrillic; glyphs it lacks
+    // (emoji, other scripts) fall back to the platform fonts.
+    fontFamily: 'Pretendard',
     useMaterial3: true,
     pageTransitionsTheme: _pageTransitions,
     bottomSheetTheme: const BottomSheetThemeData(
@@ -227,22 +257,65 @@ class _FloPlaylistsAppState extends State<FloPlaylistsApp> {
   );
 
   @override
-  Widget build(BuildContext context) => MaterialApp.router(
+  Widget build(BuildContext context) {
+    final language = widget.language;
+    if (language == null) return _app(widget.locale);
+    return ListenableBuilder(
+      listenable: language,
+      builder: (context, _) => _app(language.locale),
+    );
+  }
+
+  Widget _app(Locale? locale) => MaterialApp.router(
     onGenerateTitle: (context) => context.l10n.appTitle,
     debugShowCheckedModeBanner: false,
     theme: _theme(Brightness.light),
     darkTheme: _theme(Brightness.dark),
-    locale: widget.locale,
+    locale: locale,
     localizationsDelegates: FloPlaylistsApp.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     routerConfig: _router,
     builder: (context, child) {
       final source = widget.chartMenu;
       final history = widget.history;
+      final language = widget.language;
       var page = child ?? const SizedBox.shrink();
       if (history != null) page = HistoryScope(store: history, child: page);
+      if (language != null) {
+        page = LanguageScope(settings: language, child: page);
+      }
       if (source != null) page = ChartMenuScope(source: source, child: page);
       return page;
     },
   );
+}
+
+/// Horizontal shared axis page transition, or a plain cross-fade when the
+/// platform asks for less motion.
+class _SharedAxisPageTransitions extends PageTransitionsBuilder {
+  const _SharedAxisPageTransitions();
+
+  static const _sharedAxis = SharedAxisPageTransitionsBuilder(
+    transitionType: SharedAxisTransitionType.horizontal,
+  );
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (reduceMotion(context)) {
+      return FadeTransition(opacity: animation, child: child);
+    }
+    return _sharedAxis.buildTransitions(
+      route,
+      context,
+      animation,
+      secondaryAnimation,
+      child,
+    );
+  }
 }

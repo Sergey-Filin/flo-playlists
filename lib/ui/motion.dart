@@ -12,12 +12,8 @@ abstract final class Motion {
   /// Content swaps: skeleton to data, sheet and menu reveals.
   static const medium = Duration(milliseconds: 250);
 
-  /// Large surfaces: headers, page-level reveals.
-  static const long = Duration(milliseconds: 400);
-
   static const shortExit = Duration(milliseconds: 100);
   static const mediumExit = Duration(milliseconds: 200);
-  static const longExit = Duration(milliseconds: 300);
 
   /// Curve for things coming into view.
   static const Curve enter = Easing.emphasizedDecelerate;

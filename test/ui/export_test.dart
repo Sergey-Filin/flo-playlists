@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flo_playlists/data/models.dart';
 import 'package:flo_playlists/l10n/app_localizations.dart';
 import 'package:flo_playlists/main.dart';
 import 'package:flo_playlists/ui/export.dart';
 import 'package:flo_playlists/ui/playlist_view_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +14,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'helpers.dart';
 
-final _en = lookupAppLocalizations(const Locale('en'));
+final AppLocalizations _en = lookupAppLocalizations(const Locale('en'));
 
 List<PositionedTrack> _positioned(List<Track> tracks) => [
   for (var i = 0; i < tracks.length; i++) PositionedTrack(i, tracks[i]),
@@ -73,23 +75,21 @@ void main() {
     test('plain text leaves out a blank artist', () {
       final text = PlaylistExport.plainText(
         playlist,
-        _positioned(const [Track(id: 1, title: 'Solo', artist: ' ', album: '')]),
+        _positioned(const [
+          Track(id: 1, title: 'Solo', artist: ' ', album: ''),
+        ]),
       );
       expect(text.split('\n').last, '1. Solo');
     });
 
     test('markdown table escapes cell syntax', () {
-      final md = PlaylistExport.markdown(
-        samplePlaylist(name: 'Top *50*'),
-        [
-          ...tracks,
-          const PositionedTrack(
-            9,
-            Track(id: 9, title: 'A|B\nC', artist: '[x](y)', album: 'a_b'),
-          ),
-        ],
-        _en,
-      );
+      final md = PlaylistExport.markdown(samplePlaylist(name: 'Top *50*'), [
+        ...tracks,
+        const PositionedTrack(
+          9,
+          Track(id: 9, title: 'A|B\nC', artist: '[x](y)', album: 'a_b'),
+        ),
+      ], _en);
       expect(md.split('\n'), [
         r'## Top \*50\*',
         '',
@@ -104,10 +104,10 @@ void main() {
     });
 
     test('csv has a header, CRLF rows and empty unknown durations', () {
-      final csv = PlaylistExport.csv(
-        [PositionedTrack(4, sampleTracks[4]), ...tracks],
-        _en,
-      );
+      final csv = PlaylistExport.csv([
+        PositionedTrack(4, sampleTracks[4]),
+        ...tracks,
+      ], _en);
       expect(
         csv,
         '#,Title,Artist,Album,Duration\r\n'
@@ -131,10 +131,7 @@ void main() {
         ]),
         _en,
       );
-      expect(
-        csv.split('\r\n')[1],
-        '1,"Hi, ""you""","A\nB",x,',
-      );
+      expect(csv.split('\r\n')[1], '1,"Hi, ""you""","A\nB",x,');
     });
 
     test('csv defuses spreadsheet formulas', () {
@@ -167,6 +164,26 @@ void main() {
         '${'x' * 80}.csv',
       );
     });
+
+    test('a long name is cut without splitting an emoji', () {
+      // 79 letters, then emoji whose surrogate pairs straddle code unit 80.
+      final name = PlaylistExport.fileName(
+        samplePlaylist(name: '${'a' * 79}🎵🎶🎵'),
+      );
+      expect(name, '${'a' * 79}🎵.csv');
+      // Every surrogate in the result has its pair: UTF-8 can encode it.
+      expect(utf8.decode(utf8.encode(name)), name);
+      expect(name.runes.where((r) => r >= 0xD800 && r <= 0xDFFF), isEmpty);
+
+      final emojis = PlaylistExport.fileName(samplePlaylist(name: '🎵' * 100));
+      expect(emojis, '${'🎵' * 80}.csv');
+    });
+
+    test('the BOM is in the source as an escape, not a hidden character', () {
+      final source = File('lib/ui/export.dart').readAsStringSync();
+      expect(source.contains('\u{FEFF}'), isFalse);
+      expect(source, contains(r"'\uFEFF$csv'"));
+    });
   });
 
   group('ExportMenuButton', () {
@@ -194,17 +211,17 @@ void main() {
 
     testWidgets('copies text and Markdown of the given tracks', (tester) async {
       mockClipboard(tester);
-      await _pumpButton(
-        tester,
-        tracks: [PositionedTrack(1, sampleTracks[1])],
-      );
+      await _pumpButton(tester, tracks: [PositionedTrack(1, sampleTracks[1])]);
 
       await _choose(tester, 'Copy as text');
       expect(copied, endsWith('\n\n2. Ahn Ye Eun - Hello'));
       expect(find.text('Track list copied'), findsOneWidget);
 
       await _choose(tester, 'Copy as Markdown');
-      expect(copied, endsWith('| 2 | Hello | Ahn Ye Eun | Winter Story | 4:05 |'));
+      expect(
+        copied,
+        endsWith('| 2 | Hello | Ahn Ye Eun | Winter Story | 4:05 |'),
+      );
     });
 
     testWidgets('saves CSV through the share sheet', (tester) async {
@@ -237,6 +254,49 @@ void main() {
       status = ShareResultStatus.dismissed;
       await _choose(tester, 'Save as CSV');
       expect(find.text('CSV saved'), findsNothing);
+    });
+
+    testWidgets('copies CSV to the clipboard on Linux instead of sharing', (
+      tester,
+    ) async {
+      mockClipboard(tester);
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      expect(ExportMenuButton.canShareFiles, isFalse);
+
+      final calls = <ShareParams>[];
+      await _pumpButton(
+        tester,
+        tracks: [PositionedTrack(1, sampleTracks[1])],
+        share: (params) async {
+          calls.add(params);
+          return const ShareResult('', ShareResultStatus.success);
+        },
+      );
+
+      await _choose(tester, 'Save as CSV');
+      expect(calls, isEmpty);
+      // Plain CSV text: the BOM is only for files opened by Excel.
+      expect(
+        copied,
+        '#,Title,Artist,Album,Duration\r\n'
+        '2,Hello,Ahn Ye Eun,Winter Story,4:05\r\n',
+      );
+      expect(find.text('CSV copied to clipboard'), findsOneWidget);
+      expect(find.text('CSV saved'), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    test('files are shared everywhere but Linux', () {
+      for (final platform in TargetPlatform.values) {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(
+          ExportMenuButton.canShareFiles,
+          platform != TargetPlatform.linux,
+          reason: platform.name,
+        );
+      }
+      debugDefaultTargetPlatformOverride = null;
     });
 
     testWidgets('shares plain text and reports failures', (tester) async {

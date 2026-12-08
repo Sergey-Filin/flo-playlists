@@ -1,11 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flo_playlists/data/flo_link.dart';
+import 'package:flo_playlists/data/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import 'flo_link.dart';
-import 'models.dart';
 
 /// A chart or playlist the user opened or starred.
 @immutable
@@ -13,15 +12,9 @@ class HistoryEntry {
   const HistoryEntry({
     required this.link,
     required this.name,
-    this.coverUrl,
     required this.openedAt,
+    this.coverUrl,
   });
-
-  final FloLink link;
-  final String name;
-  final String? coverUrl;
-  final DateTime openedAt;
-
   factory HistoryEntry.fromPlaylist(Playlist playlist, DateTime openedAt) =>
       HistoryEntry(
         link: playlist.link,
@@ -29,6 +22,11 @@ class HistoryEntry {
         coverUrl: playlist.coverUrl,
         openedAt: openedAt,
       );
+
+  final FloLink link;
+  final String name;
+  final String? coverUrl;
+  final DateTime openedAt;
 
   Map<String, Object?> toJson() => {
     'kind': link.kind.name,
@@ -49,6 +47,8 @@ class HistoryEntry {
     if (kind is! String || id is! String || name is! String || at is! int) {
       return null;
     }
+    // DateTime's range; beyond it fromMillisecondsSinceEpoch throws.
+    if (at.abs() > 8640000000000000) return null;
     final link = FloLink.fromAppPath(kind, id);
     if (link == null) return null;
     return HistoryEntry(
@@ -98,7 +98,8 @@ class MemoryHistoryBackend implements HistoryBackend {
 /// History holds the [historyLimit] latest entries, newest first, one per
 /// link. Favorites keep the order they were added in, newest first.
 /// Storage errors are swallowed: losing history is not worth an error on
-/// screen.
+/// screen. A list whose read failed is kept in memory only: it is never
+/// written back, so a one-item list can't replace the stored one.
 class HistoryStore extends ChangeNotifier {
   HistoryStore(
     this._backend, {
@@ -121,6 +122,10 @@ class HistoryStore extends ChangeNotifier {
   Future<void> _writes = Future.value();
   var _disposed = false;
 
+  /// Keys whose read threw. Their stored value is unknown, so they are not
+  /// overwritten for the rest of this session.
+  final _unreadable = <String>{};
+
   List<HistoryEntry> get history => _history;
   List<HistoryEntry> get favorites => _favorites;
 
@@ -141,9 +146,16 @@ class HistoryStore extends ChangeNotifier {
   }
 
   Future<List<HistoryEntry>> _readList(String key) async {
+    final String? raw;
     try {
-      final raw = await _backend.read(key);
-      if (raw == null) return const [];
+      raw = await _backend.read(key);
+    } on Object {
+      _unreadable.add(key);
+      return const [];
+    }
+    if (raw == null) return const [];
+    // Broken JSON is treated as empty and may be overwritten.
+    try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return const [];
       final seen = <FloLink>{};
@@ -151,7 +163,7 @@ class HistoryStore extends ChangeNotifier {
         for (final item in decoded.map(HistoryEntry.fromJson))
           if (item != null && seen.add(item.link)) item,
       ];
-    } catch (_) {
+    } on Object {
       return const [];
     }
   }
@@ -227,11 +239,12 @@ class HistoryStore extends ChangeNotifier {
 
   /// Writes run one after another, so an older list never lands last.
   Future<void> _save(String key, List<HistoryEntry> entries) {
+    if (_unreadable.contains(key)) return _writes;
     final json = jsonEncode([for (final e in entries) e.toJson()]);
     return _writes = _writes.then((_) async {
       try {
         await _backend.write(key, json);
-      } catch (_) {
+      } on Object {
         // Kept in memory for this session anyway.
       }
     });

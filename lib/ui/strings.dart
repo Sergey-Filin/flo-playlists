@@ -1,9 +1,8 @@
+import 'package:flo_playlists/data/flo_exception.dart';
+import 'package:flo_playlists/data/models.dart';
+import 'package:flo_playlists/l10n/app_localizations.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
-
-import '../data/flo_exception.dart';
-import '../data/models.dart';
-import '../l10n/app_localizations.dart';
 
 /// Localized text built from raw model values.
 extension PlaylistStrings on AppLocalizations {

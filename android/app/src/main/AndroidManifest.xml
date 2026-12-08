@@ -3,7 +3,14 @@
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
+        <!-- allowBackup="false" turns off Auto Backup to Google Drive. With
+             targetSdk 31+ some manufacturers still do device-to-device
+             transfers, so dataExtractionRules excludes every domain from both
+             cloud backup and device transfer, see
+             https://developer.android.com/about/versions/12/backup-restore -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

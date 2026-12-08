@@ -1,12 +1,38 @@
+import 'package:flo_playlists/ui/motion.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'motion.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 /// Keeps digits the same width so duration columns line up.
 const tabularFigures = [FontFeature.tabularFigures()];
 
-/// Breakpoint where the playlist screen switches to two panes.
+/// Breakpoint where the playlist screen switches to two panes: the start
+/// of the Material 3 "expanded" window size class.
 const wideLayoutBreakpoint = 840.0;
+
+/// Start of the Material 3 "medium" window size class. Narrower windows are
+/// "compact" (phones in portrait).
+const mediumLayoutBreakpoint = 600.0;
+
+/// Joins Hangul syllables inside a word with U+2060 WORD JOINER, so Korean
+/// text wraps only at spaces, like CSS `word-break: keep-all`. Without it
+/// the line breaker may split a Korean word between any two syllables.
+/// Other scripts are left as they are. Use the original string for
+/// semantics labels and copying.
+String keepKoreanWords(String text) {
+  bool hangul(int c) =>
+      (c >= 0xAC00 && c <= 0xD7A3) ||
+      (c >= 0x1100 && c <= 0x11FF) ||
+      (c >= 0x3130 && c <= 0x318F);
+  final runes = text.runes.toList();
+  final out = StringBuffer();
+  for (var i = 0; i < runes.length; i++) {
+    if (i > 0 && hangul(runes[i - 1]) && hangul(runes[i])) {
+      out.writeCharCode(0x2060);
+    }
+    out.writeCharCode(runes[i]);
+  }
+  return out.toString();
+}
 
 /// Rounded image with a placeholder for loading and broken images.
 ///
@@ -42,7 +68,7 @@ class Cover extends StatelessWidget {
       ),
     );
 
-    ImageProvider? provider = image;
+    var provider = image;
     if (provider == null && url != null) {
       final cacheSize = (size * MediaQuery.devicePixelRatioOf(context)).round();
       provider = ResizeImage(NetworkImage(url!), width: cacheSize);
@@ -68,7 +94,8 @@ class Cover extends StatelessWidget {
                       placeholder,
                       AnimatedOpacity(
                         opacity: frame == null ? 0 : 1,
-                        duration: const Duration(milliseconds: 250),
+                        duration: Motion.medium,
+                        curve: Motion.standard,
                         child: child,
                       ),
                     ],
@@ -80,162 +107,29 @@ class Cover extends StatelessWidget {
   }
 }
 
-/// Drives the shimmer of every [SkeletonBox] below it with one controller.
+/// One sweep of the loading shimmer's highlight across a [Skeletonizer].
+const skeletonShimmerPeriod = Duration(milliseconds: 1200);
+
+/// Paint for [Skeletonizer] bones, taken from the current color scheme so
+/// it follows light and dark mode and the cover palette of [AnimatedTheme].
 ///
-/// One gradient spans the whole scope and slides across it, so the
-/// highlight moves over all placeholders together instead of each box
-/// shimmering on its own (the Flutter cookbook shimmer recipe). While the
-/// platform asks to reduce motion the controller is stopped and the boxes
-/// stay a flat color.
-class SkeletonScope extends StatefulWidget {
-  const SkeletonScope({super.key, required this.child});
-
-  /// One sweep of the highlight across the scope.
-  static const period = Duration(milliseconds: 1200);
-
-  final Widget child;
-
-  @override
-  State<SkeletonScope> createState() => _SkeletonScopeState();
-}
-
-class _SkeletonScopeState extends State<SkeletonScope>
-    with SingleTickerProviderStateMixin {
-  // Slides from -0.5 to 1.5 so the highlight band enters and leaves the
-  // scope fully off screen.
-  late final _controller = AnimationController.unbounded(vsync: this);
-  var _animate = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _animate = !reduceMotion(context);
-    if (!_animate) {
-      _controller.stop();
-    } else if (!_controller.isAnimating) {
-      _controller.repeat(min: -0.5, max: 1.5, period: SkeletonScope.period);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  /// The scope's own box: the first render object below this state.
-  RenderBox? get _box {
-    final box = context.findRenderObject();
-    return box is RenderBox && box.hasSize ? box : null;
-  }
-
-  @override
-  Widget build(BuildContext context) => _SkeletonShimmer(
-    animation: _controller,
-    animate: _animate,
-    scope: this,
-    child: widget.child,
+/// A lighter band sweeps over a [ColorScheme.surfaceContainerHighest] base.
+/// Under [reduceMotion] the bones are the flat base color and nothing
+/// animates.
+PaintingEffect skeletonEffect(BuildContext context) {
+  final scheme = Theme.of(context).colorScheme;
+  final base = scheme.surfaceContainerHighest;
+  if (reduceMotion(context)) return SolidColorEffect(color: base);
+  // In dark schemes the low containers are darker than the base, so the
+  // highlight is the base lifted toward the text color instead.
+  final highlight = scheme.brightness == Brightness.light
+      ? scheme.surfaceContainerLow
+      : Color.alphaBlend(scheme.onSurface.withValues(alpha: 0.08), base);
+  return ShimmerEffect(
+    baseColor: base,
+    highlightColor: highlight,
+    duration: skeletonShimmerPeriod,
   );
-}
-
-class _SkeletonShimmer extends InheritedWidget {
-  const _SkeletonShimmer({
-    required this.animation,
-    required this.animate,
-    required this.scope,
-    required super.child,
-  });
-
-  final Animation<double> animation;
-  final bool animate;
-  final _SkeletonScopeState scope;
-
-  @override
-  bool updateShouldNotify(_SkeletonShimmer old) =>
-      old.animation != animation || old.animate != animate;
-}
-
-/// Moves a gradient sideways by [slide] times the painted width.
-class _SlideGradient extends GradientTransform {
-  const _SlideGradient(this.slide);
-
-  final double slide;
-
-  @override
-  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {
-    // Mirror the sweep in right-to-left layouts.
-    final dx = textDirection == TextDirection.rtl ? -slide : slide;
-    return Matrix4.translationValues(bounds.width * dx, 0, 0);
-  }
-}
-
-/// Grey placeholder block for skeleton screens. Shimmers when placed under
-/// a [SkeletonScope], stays still otherwise.
-class SkeletonBox extends StatelessWidget {
-  const SkeletonBox({
-    super.key,
-    this.width,
-    required this.height,
-    this.radius = 6,
-  });
-
-  final double? width;
-  final double height;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final base = scheme.surfaceContainerHighest;
-    final box = Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: base,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-    );
-    final shimmer = context
-        .dependOnInheritedWidgetOfExactType<_SkeletonShimmer>();
-    if (shimmer == null || !shimmer.animate) return box;
-
-    final highlight = scheme.surfaceContainerLow;
-    final direction = Directionality.of(context);
-    return AnimatedBuilder(
-      animation: shimmer.animation,
-      child: box,
-      builder: (context, child) => ShaderMask(
-        blendMode: BlendMode.srcATop,
-        shaderCallback: (bounds) {
-          final gradient = LinearGradient(
-            colors: [base, highlight, base],
-            stops: const [0.1, 0.3, 0.4],
-            begin: const Alignment(-1, -0.3),
-            end: const Alignment(1, 0.3),
-            transform: _SlideGradient(shimmer.animation.value),
-          );
-          // Paint the scope-wide gradient, shifted to where this box sits,
-          // so neighbouring boxes show one continuous sweep.
-          final scopeBox = shimmer.scope._box;
-          final self = context.findRenderObject();
-          if (scopeBox == null || self is! RenderBox || !self.attached) {
-            return gradient.createShader(bounds, textDirection: direction);
-          }
-          final offset = self.localToGlobal(Offset.zero, ancestor: scopeBox);
-          return gradient.createShader(
-            Rect.fromLTWH(
-              -offset.dx,
-              -offset.dy,
-              scopeBox.size.width,
-              scopeBox.size.height,
-            ),
-            textDirection: direction,
-          );
-        },
-        child: child,
-      ),
-    );
-  }
 }
 
 /// Centered message with an icon and an optional action, for error and
@@ -294,4 +188,132 @@ void showSnack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(text)));
+}
+
+/// Fades and slides [child] up by [slide] pixels into place, once, after
+/// [delay]. With [grow] it opens up from zero height instead of sliding,
+/// for items added to a list that is already on screen. Once [leaving]
+/// turns true it shrinks and fades out, then calls [onGone].
+///
+/// With [animate] false, or under [reduceMotion], it shows and hides at
+/// once. [alwaysIncludeSemantics] keeps [child] visible to screen readers
+/// while it is still transparent.
+///
+/// The width follows [child], so items in a [Wrap] keep sharing a line.
+class Entrance extends StatefulWidget {
+  const Entrance({
+    required this.child,
+    super.key,
+    this.delay = Duration.zero,
+    this.slide = 12,
+    this.grow = false,
+    this.leaving = false,
+    this.onGone,
+    this.animate = true,
+    this.alwaysIncludeSemantics = false,
+  });
+
+  final Duration delay;
+  final double slide;
+  final bool grow;
+  final bool leaving;
+  final VoidCallback? onGone;
+  final bool animate;
+  final bool alwaysIncludeSemantics;
+  final Widget child;
+
+  @override
+  State<Entrance> createState() => _EntranceState();
+}
+
+class _EntranceState extends State<Entrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _animation;
+  bool _started = false;
+
+  bool get _instant => !widget.animate || reduceMotion(context);
+
+  @override
+  void initState() {
+    super.initState();
+    final total = widget.delay + Motion.medium;
+    _controller = AnimationController(
+      vsync: this,
+      duration: total,
+      reverseDuration: Motion.mediumExit,
+    )..addStatusListener(_onStatus);
+    final start = widget.delay.inMicroseconds / total.inMicroseconds;
+    _animation = CurvedAnimation(
+      parent: _controller,
+      curve: Interval(start, 1, curve: Motion.enter),
+      reverseCurve: Motion.exit,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_instant) {
+      if (!widget.leaving) _controller.value = 1;
+    } else if (!_started) {
+      _controller.forward();
+    }
+    _started = true;
+  }
+
+  @override
+  void didUpdateWidget(Entrance oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.leaving == oldWidget.leaving) return;
+    if (_instant) {
+      _controller.value = widget.leaving ? 0 : 1;
+    } else if (widget.leaving) {
+      _controller.reverse();
+    } else {
+      _controller.forward();
+    }
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status.isDismissed && widget.leaving) widget.onGone?.call();
+  }
+
+  @override
+  void dispose() {
+    _animation.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final resize = widget.grow || widget.leaving;
+    final slide = resize ? 0.0 : widget.slide;
+    return SizeTransition(
+      sizeFactor: resize ? _animation : kAlwaysCompleteAnimation,
+      alignment: Alignment.topCenter,
+      // Without it the transition takes the full width, so chips in a Wrap
+      // would each get a line of their own.
+      fixedCrossAxisSizeFactor: 1,
+      child: FadeTransition(
+        opacity: _animation,
+        alwaysIncludeSemantics: widget.alwaysIncludeSemantics,
+        child: AnimatedBuilder(
+          animation: _animation,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(0, (1 - _animation.value) * slide),
+            child: child,
+          ),
+          child: IgnorePointer(
+            ignoring: widget.leaving,
+            child: ExcludeSemantics(
+              excluding: widget.leaving,
+              child: widget.child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

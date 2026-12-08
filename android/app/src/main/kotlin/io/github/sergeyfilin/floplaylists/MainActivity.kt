@@ -1,4 +1,4 @@
-package com.example.flo_playlists
+package io.github.sergeyfilin.floplaylists
 
 import android.content.Intent
 import android.os.Bundle

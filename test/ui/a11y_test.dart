@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flo_playlists/data/flo_exception.dart';
 import 'package:flo_playlists/data/history_store.dart';
 import 'package:flo_playlists/data/models.dart';
+import 'package:flo_playlists/ui/common.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -123,7 +124,7 @@ void main() {
             repository: FakeRepository(),
             route: '/detail/channel/51438',
           );
-          expect(find.text('국내 발라드 차트'), findsWidgets);
+          expect(find.text(keepKoreanWords('국내 발라드 차트')), findsWidgets);
           await _expectGuidelines(tester);
           handle.dispose();
         });

@@ -181,6 +181,27 @@ void main() {
     expect(find.text('Copy title'), findsNothing);
   });
 
+  testWidgets('copy failures show an error snack, not the success one', (
+    tester,
+  ) async {
+    failClipboard(tester);
+    await _open(tester, size: const Size(1400, 900));
+
+    await _press(tester, LogicalKeyboardKey.keyC, control: true);
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text("Couldn't copy to the clipboard"), findsOneWidget);
+    expect(find.text('Link copied'), findsNothing);
+
+    await tester.tap(find.text('Hello'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy title'));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text("Couldn't copy to the clipboard"), findsOneWidget);
+    expect(find.text('Title copied'), findsNothing);
+  });
+
   testWidgets('long press on a row opens the same menu', (tester) async {
     await _open(tester);
     await tester.longPress(find.text('Again'));
@@ -237,7 +258,7 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
     await _open(tester);
-    final row = find.bySemanticsLabel(RegExp(r'^Rank 2, down 2 places, Hello'));
+    final row = find.bySemanticsLabel(RegExp('^Rank 2, down 2 places, Hello'));
     expect(row, findsOneWidget);
     final node = tester.getSemantics(row);
     expect(node.getSemanticsData().hasAction(SemanticsAction.longPress), true);

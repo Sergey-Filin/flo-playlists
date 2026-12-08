@@ -1,5 +1,6 @@
 import 'package:flo_playlists/data/models.dart';
 import 'package:flo_playlists/l10n/app_localizations.dart';
+import 'package:flo_playlists/ui/common.dart';
 import 'package:flo_playlists/ui/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,10 +64,14 @@ void main() {
       defaultRoute: '/detail/chart/3550',
     );
     expect(find.text('FLO 차트'), findsOneWidget);
-    expect(find.text('11/30 ~ 12/07 재생 기준'), findsOneWidget);
+    // Header text keeps Korean words whole (see keepKoreanWords).
+    expect(find.text(keepKoreanWords('11/30 ~ 12/07 재생 기준')), findsOneWidget);
     expect(find.text('5곡 · 1시간 11분'), findsOneWidget);
-    expect(find.byTooltip('FLO에서 열기'), findsOneWidget);
-    expect(find.byTooltip('링크 복사'), findsOneWidget);
+    // Compact windows keep these two in the overflow menu.
+    await tester.tap(find.byTooltip('더보기'));
+    await settle(tester);
+    expect(find.text('FLO에서 열기'), findsOneWidget);
+    expect(find.text('링크 복사'), findsOneWidget);
     // material_ui's own strings are Korean too.
     expect(
       MaterialLocalizations.of(tester.element(find.text('FLO 차트')))
@@ -90,7 +95,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('5 треков · 1 ч 11 мин'), findsOneWidget);
-    expect(find.byTooltip('Открыть в FLO'), findsOneWidget);
+    await tester.tap(find.byTooltip('Ещё'));
+    await settle(tester);
+    expect(find.text('Открыть в FLO'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -121,7 +128,7 @@ void main() {
       'Own text',
     );
     expect(
-      en.descriptionOf(Playlist(link: chartLink, name: 'x', tracks: const [])),
+      en.descriptionOf(const Playlist(link: chartLink, name: 'x', tracks: [])),
       '',
     );
   });

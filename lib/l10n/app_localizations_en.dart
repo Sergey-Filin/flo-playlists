@@ -31,6 +31,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pasteTooltip => 'Paste';
 
   @override
+  String get languageTooltip => 'Language';
+
+  @override
+  String get languageSystem => 'System';
+
+  @override
   String get showTracks => 'Show tracks';
 
   @override
@@ -53,6 +59,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clipboardEmpty => 'Clipboard is empty';
+
+  @override
+  String get clipboardPasteFailed => 'Couldn\'t read the clipboard';
+
+  @override
+  String get clipboardCopyFailed => 'Couldn\'t copy to the clipboard';
 
   @override
   String get sharedTextHasNoLink =>
@@ -244,12 +256,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sortDuration => 'Duration';
 
   @override
-  String get sortAscending => 'Ascending';
-
-  @override
-  String get sortDescending => 'Descending';
-
-  @override
   String get rankNew => 'NEW';
 
   @override
@@ -391,4 +397,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get filterNewOnly => 'New entries only';
+
+  @override
+  String get moreActions => 'More actions';
+
+  @override
+  String get noNewTracksMessage => 'No new entries in this list right now.';
+
+  @override
+  String get showAllTracks => 'Show all tracks';
+
+  @override
+  String get clearFilters => 'Clear search and filter';
+
+  @override
+  String get historyCleared => 'History cleared';
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String get exportCsvCopied => 'CSV copied to clipboard';
 }

@@ -6,3 +6,8 @@
 tags:
   golden:
     skip: "Golden tests run only with --tags golden --run-skipped (ubuntu CI references)."
+  # Screenshot matrices write PNGs for a person to look at; they assert
+  # nothing beyond "no layout errors" and take a while.
+  # Run with: flutter test --tags screenshots --run-skipped
+  screenshots:
+    skip: "Screenshot matrices run only with --tags screenshots --run-skipped."

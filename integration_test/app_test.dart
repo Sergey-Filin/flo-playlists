@@ -142,7 +142,10 @@ void main() {
     expect(find.text('Hibernation'), findsOneWidget);
 
     // Search narrows the list to one track.
-    final search = find.widgetWithText(TextField, 'Search title, artist, album');
+    final search = find.widgetWithText(
+      TextField,
+      'Search title, artist, album',
+    );
     expect(search, findsOneWidget);
     await tester.enterText(search, 'iu');
     await _settle(tester);

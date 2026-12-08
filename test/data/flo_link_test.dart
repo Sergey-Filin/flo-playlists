@@ -136,6 +136,63 @@ void main() {
       );
     });
 
+    test('finds a link with a scheme glued to a colon', () {
+      expect(
+        FloLink.extract('FLO:https://www.music-flo.com/detail/chart/3550'),
+        chart,
+      );
+      expect(
+        FloLink.extract('차트:https://www.music-flo.com/detail/chart/3550'),
+        chart,
+      );
+      expect(
+        FloLink.extract('채널:http://music-flo.com/detail/channel/51438 듣기'),
+        channel,
+      );
+    });
+
+    test('a scheme glued to a letter or digit is not a link start', () {
+      for (final input in [
+        'xhttps://www.music-flo.com/detail/chart/3550',
+        '1https://www.music-flo.com/detail/chart/3550',
+        'FLO:ftp://www.music-flo.com/detail/chart/3550',
+        'FLO:https://evilmusic-flo.com/detail/chart/3550',
+        'FLO:https://music-flo.com.evil.com/detail/chart/3550',
+      ]) {
+        expect(FloLink.extract(input), isNull, reason: input);
+      }
+    });
+
+    test('a link nested inside another URL is not a link start', () {
+      for (final input in [
+        'https://evil.com/?u=https://music-flo.com/detail/chart/1',
+        'https://evil.com/r/https://music-flo.com/detail/chart/1',
+        'https://evil.com/?a=1&https://music-flo.com/detail/chart/1',
+        'https://evil.com/?u=https%3Ahttps://music-flo.com/detail/chart/1',
+        'https://evil.com/#https://music-flo.com/detail/chart/1',
+        'https://evil.com/?u=music-flo.com/detail/chart/1',
+        'https://evil.com/?a=1&music-flo.com/detail/chart/1',
+        'https://evil.com/x,https://music-flo.com/detail/chart/1',
+        'https://evil.com/x;https://music-flo.com/detail/chart/1',
+        'https://evil.com/?u=x!https://music-flo.com/detail/chart/1',
+        "https://evil.com/'https://music-flo.com/detail/chart/1",
+        'https://evil.com/x,music-flo.com/detail/chart/1',
+        'https://evil.com/#x;music-flo.com/detail/chart/1',
+      ]) {
+        expect(FloLink.extract(input), isNull, reason: input);
+      }
+    });
+
+    test('a delimiter in plain text still allows a link start', () {
+      for (final input in [
+        'FLO,https://www.music-flo.com/detail/chart/3550',
+        '차트;https://www.music-flo.com/detail/chart/3550',
+        'see https://evil.com/x and https://www.music-flo.com/detail/chart/3550',
+      ]) {
+        expect(FloLink.extract(input), chart, reason: input);
+      }
+    });
+
     test('returns the first supported link', () {
       expect(
         FloLink.extract(
@@ -211,8 +268,7 @@ void main() {
         channel,
       );
       expect(
-        FloLink.tryParse('https://www.music-flo.com/detail/chart/03550')!
-            .webUrl
+        FloLink.tryParse('https://www.music-flo.com/detail/chart/03550')!.webUrl
             .toString(),
         'https://www.music-flo.com/detail/chart/3550',
       );

@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FLO Playlists: Product Overview</title>
+<style>
+  @page { size: A4; margin: 0; }
+  :root {
+    --accent: #3f3fff;
+    --accent-soft: #ececff;
+    --ink: #1b1b21;
+    --muted: #5a5a66;
+    --rule: #dcdcea;
+    --warn: #8a5a00;
+    --warn-bg: #fff6e0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font: 10pt/1.5 -apple-system, "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+    color: var(--ink);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .page {
+    width: 210mm;
+    height: 297mm;
+    padding: 16mm 17mm 14mm;
+    position: relative;
+    overflow: hidden;
+    page-break-after: always;
+  }
+  .page:last-child { page-break-after: auto; }
+  .foot {
+    position: absolute;
+    left: 17mm; right: 17mm; bottom: 8mm;
+    display: flex; justify-content: space-between;
+    font-size: 7.5pt; color: var(--muted);
+    border-top: 1px solid var(--rule); padding-top: 2mm;
+  }
+  h1 { font-size: 26pt; line-height: 1.1; margin: 0; letter-spacing: -0.5px; }
+  h2 {
+    font-size: 13pt; margin: 0 0 3mm; color: var(--accent);
+    letter-spacing: 0.2px;
+  }
+  h2 .n {
+    display: inline-block; width: 6mm; height: 6mm; line-height: 6mm;
+    border-radius: 50%; background: var(--accent); color: #fff;
+    text-align: center; font-size: 8.5pt; margin-right: 2mm; vertical-align: 1px;
+  }
+  h3 { font-size: 10.5pt; margin: 0 0 1.5mm; }
+  p { margin: 0 0 2.5mm; }
+  section { margin-bottom: 7mm; }
+  ul { margin: 0 0 2mm; padding-left: 4.5mm; }
+  li { margin: 0 0 1.4mm; }
+  .muted { color: var(--muted); }
+  code { font: 8.6pt/1 "SF Mono", Menlo, Consolas, monospace; background: #f2f2f7; padding: 0.3mm 1mm; border-radius: 1mm; }
+
+  /* Cover */
+  .hero {
+    display: flex; align-items: center; gap: 6mm;
+    padding-bottom: 6mm; margin-bottom: 7mm; border-bottom: 2px solid var(--accent);
+  }
+  .logo { width: 18mm; height: 18mm; border-radius: 4.5mm; background: var(--accent); display: flex; align-items: flex-end; justify-content: center; gap: 1.6mm; padding-bottom: 4.5mm; }
+  .logo i { display: block; width: 2.6mm; background: #fff; border-radius: 0.6mm; }
+  .hero .sub { font-size: 11.5pt; color: var(--muted); margin-top: 1.5mm; }
+  .tag { display: inline-block; font-size: 8pt; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 10mm; padding: 0.6mm 3mm; margin-left: 2mm; vertical-align: 4px; }
+  .lead { font-size: 12pt; line-height: 1.55; }
+  .disclaimer {
+    border-left: 3px solid var(--warn); background: var(--warn-bg); color: #4a3500;
+    padding: 2.5mm 4mm; font-size: 9pt; margin: 4mm 0 0; border-radius: 0 1.5mm 1.5mm 0;
+  }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 0 0 7mm; }
+  .fact { border: 1px solid var(--rule); border-radius: 2mm; padding: 3mm 3.5mm; }
+  .fact b { display: block; font-size: 15pt; color: var(--accent); line-height: 1.2; }
+  .fact span { font-size: 8.3pt; color: var(--muted); }
+
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; border-radius: 2mm; border: 1px solid var(--rule); }
+  figcaption { font-size: 8pt; color: var(--muted); margin-top: 1.5mm; }
+
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm 8mm; }
+  .feature h3 { color: var(--ink); }
+  .feature p { font-size: 9.3pt; margin: 0; }
+  .shots { display: grid; grid-template-columns: 52mm 1fr; gap: 6mm; align-items: start; margin-top: 6mm; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  th { text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); border-bottom: 1.5px solid var(--ink); padding: 1.5mm 2mm 1.5mm 0; }
+  td { border-bottom: 1px solid var(--rule); padding: 2mm 2mm 2mm 0; vertical-align: top; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+
+  .langs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin-bottom: 3mm; }
+  .lang { border: 1px solid var(--rule); border-radius: 2mm; padding: 2.5mm 3.5mm; }
+  .lang b { display: block; font-size: 10.5pt; }
+  .lang span { color: var(--muted); font-size: 8.5pt; }
+
+  .diagram { border: 1px solid var(--rule); border-radius: 2.5mm; padding: 4mm 3mm 3mm; margin-bottom: 3mm; }
+  .note { font-size: 8.5pt; color: var(--muted); }
+  .status { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm 6mm; }
+  .status div { border-left: 3px solid var(--rule); padding: 0.5mm 0 0.5mm 3mm; font-size: 9.2pt; }
+  .status div.ok { border-color: #2e8b57; }
+  .status div.open { border-color: #d08a00; }
+  .status b { display: block; }
+</style>
+</head>
+<body>
+
+<!-- Page 1 -->
+<div class="page">
+  <div class="hero">
+    <div class="logo"><i style="height:5mm"></i><i style="height:9mm"></i><i style="height:7mm"></i></div>
+    <div>
+      <h1>FLO Playlists <span class="tag">v1.0.0</span></h1>
+      <div class="sub">Product overview</div>
+    </div>
+  </div>
+
+  <section>
+    <h2><span class="n">1</span>What it is</h2>
+    <p class="lead">FLO Playlists is an open-source (MIT) Flutter app that shows the track lists of charts and curated playlists from FLO (music-flo.com). You open a FLO chart from the home screen or paste a FLO link, and get a clean, searchable, exportable track list on a phone, a desktop or in the browser.</p>
+    <div class="disclaimer">FLO is a trademark of its owner. This app is not affiliated with or endorsed by FLO and uses an unofficial API.</div>
+  </section>
+
+  <div class="facts">
+    <div class="fact"><b>6</b><span>platforms from one codebase: Android, iOS, macOS, Windows, Linux, Web</span></div>
+    <div class="fact"><b>3</b><span>UI languages: English, Korean, Russian</span></div>
+    <div class="fact"><b>18</b><span>FLO charts listed on the home screen (from FLO's chart menu)</span></div>
+    <div class="fact"><b>0</b><span>accounts, own servers, analytics or ads</span></div>
+  </div>
+
+  <figure>
+    <img src="img/home_wide.png" alt="Home screen">
+    <figcaption>Home screen, web build in a desktop browser: paste a link, try an example, or pick one of FLO's charts. Recent and Favorites appear here once something has been opened. The globe button at the top right switches the interface language.</figcaption>
+  </figure>
+
+  <div class="foot"><span>FLO Playlists, product overview</span><span>1</span></div>
+</div>
+
+<!-- Page 2 -->
+<div class="page">
+  <section>
+    <h2><span class="n">2</span>Key features</h2>
+    <div class="cols">
+      <div class="feature"><h3>Open by link or shared text</h3><p>Paste a music-flo.com chart or playlist link (no scheme needed, tracking parameters ignored), or text shared from the FLO app: the link is picked out of the surrounding text.</p></div>
+      <div class="feature"><h3>Charts list</h3><p>The home screen lists FLO's charts. Each chart shows rank changes, new entries and when FLO last updated it, in the user's time zone.</p></div>
+      <div class="feature"><h3>Search, sort, "New entries only"</h3><p>Search by title, artist or album, sort by any column, and on charts keep only the tracks FLO marks as new. All three combine.</p></div>
+      <div class="feature"><h3>Track details</h3><p>Tap a track for title, rank, artist, album and duration, with "Open track in FLO" and "Copy title". Lyrics are not shown (copyright).</p></div>
+      <div class="feature"><h3>Export</h3><p>Copy as plain text or a Markdown table, save as CSV (UTF-8, opens in Excel with Korean intact, formula-injection safe) or share. Exports follow the current search, filter and sort.</p></div>
+      <div class="feature"><h3>History and favorites</h3><p>The last 20 opened charts and playlists, and up to 100 favorites, kept on the device only.</p></div>
+      <div class="feature"><h3>Share intents and deep links</h3><p>Android and iOS can receive links shared from other apps. Web URLs like <code>/detail/chart/3550</code> open that chart directly; Android can open music-flo.com chart and playlist links.</p></div>
+      <div class="feature"><h3>Adaptive layout, light and dark</h3><p>Tested from 360 px phones to 1440 px desktops; two panes from 840 px. Light and dark themes follow the system. Keyboard shortcuts on desktop and web.</p></div>
+    </div>
+  </section>
+
+  <div class="shots">
+    <figure>
+      <img src="img/chart_phone.png" alt="Chart on a phone">
+      <figcaption>Chart on a 390 px phone, light theme.</figcaption>
+    </figure>
+    <figure>
+      <img src="img/chart_wide.png" alt="Chart on desktop">
+      <figcaption>Same chart on a desktop browser, dark theme, two-pane layout with album and duration columns.</figcaption>
+    </figure>
+  </div>
+
+  <div class="foot"><span>FLO Playlists, product overview</span><span>2</span></div>
+</div>
+
+<!-- Page 3 -->
+<div class="page">
+  <section>
+    <h2><span class="n">3</span>Languages</h2>
+    <div class="langs">
+      <div class="lang"><b>English</b><span>FLO Playlists</span></div>
+      <div class="lang"><b>Korean</b><span>FLO 플레이리스트</span></div>
+      <div class="lang"><b>Russian</b><span>Плейлисты FLO</span></div>
+    </div>
+    <p id="lang-switcher">The whole UI, the app name on the device, accessibility labels and CSV headers are localized. By default the app follows the device language. In v1.0.0 the user can also pick the language with the globe button on the home screen (System, English, 한국어, Русский); the choice is saved on the device. On the web a link can carry <code>?lang=ko</code> (or <code>en</code>, <code>ru</code>) to open in that language for the session without changing the saved choice. Track, artist and chart names are shown as FLO provides them, mostly in Korean.</p>
+  </section>
+
+  <section>
+    <h2><span class="n">4</span>Platforms and distribution</h2>
+    <table>
+      <tr><th style="width:24mm">Platform</th><th style="width:52mm">Release artifact</th><th>Signing and install status</th></tr>
+      <tr><td>Web</td><td>Static build (JS and WebAssembly variants)</td><td>Live on Cloudflare Workers at flo-playlists.lotscan.workers.dev. No signing needed.</td></tr>
+      <tr><td>Android</td><td>APK and App Bundle (AAB)</td><td>Signed with the release upload key only if the keystore secrets are set in the repository. Otherwise debug-signed, which Google Play does not accept. Whether the secrets are set is not visible in the repo.</td></tr>
+      <tr><td>iOS</td><td>Unsigned <code>Runner.app</code>, zipped</td><td>Does not install on a real iPhone as is. Needs the owner's Apple Developer account (certificate and provisioning profile).</td></tr>
+      <tr><td>macOS</td><td>Release <code>.app</code>, zipped</td><td>The workflow has no code signing or notarization step.</td></tr>
+      <tr><td>Windows</td><td>Release folder with <code>flo_playlists.exe</code>, zipped</td><td>The workflow has no code signing step.</td></tr>
+      <tr><td>Linux</td><td>x64 bundle, <code>.tar.gz</code></td><td>Plain archive, no package format.</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h3>How releases are built</h3>
+    <p>A GitHub Actions workflow runs on a pushed <code>vX.Y.Z</code> tag (or by hand). It first runs static analysis and the test suite, then builds all six platforms in parallel on Linux, macOS and Windows runners. On a tag, a final job collects the files into a <b>draft</b> GitHub Release with generated notes and the FLO disclaimer. A person reviews the files and publishes the draft by hand. The version number comes from the tag.</p>
+    <p class="muted">Nothing is published to the App Store, Google Play or other stores by the workflow.</p>
+  </section>
+
+  <div class="foot"><span>FLO Playlists, product overview</span><span>3</span></div>
+</div>
+
+<!-- Page 4 -->
+<div class="page">
+  <section>
+    <h2><span class="n">5</span>How it works</h2>
+    <div class="diagram">
+      <svg viewBox="0 0 640 250" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica Neue, Arial, sans-serif">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#3f3fff"/>
+          </marker>
+          <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#8a8a96"/>
+          </marker>
+        </defs>
+        <!-- Device -->
+        <rect x="10" y="20" width="240" height="210" rx="12" fill="#f6f6fd" stroke="#c9c9e6"/>
+        <text x="24" y="44" font-size="13" font-weight="700" fill="#1b1b21">User's device</text>
+        <rect x="30" y="60" width="200" height="66" rx="9" fill="#3f3fff"/>
+        <text x="130" y="88" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">FLO Playlists app</text>
+        <text x="130" y="107" font-size="10.5" fill="#dcdcff" text-anchor="middle">phone, desktop or browser</text>
+        <rect x="30" y="152" width="200" height="60" rx="9" fill="#fff" stroke="#c9c9e6"/>
+        <text x="130" y="176" font-size="12" font-weight="600" fill="#1b1b21" text-anchor="middle">Local storage</text>
+        <text x="130" y="195" font-size="10.5" fill="#5a5a66" text-anchor="middle">history, favorites, language</text>
+        <line x1="130" y1="126" x2="130" y2="150" stroke="#3f3fff" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/>
+
+        <!-- FLO -->
+        <rect x="390" y="20" width="240" height="96" rx="12" fill="#fff" stroke="#3f3fff" stroke-width="1.5"/>
+        <text x="510" y="50" font-size="13" font-weight="700" fill="#1b1b21" text-anchor="middle">FLO public web API</text>
+        <text x="510" y="70" font-size="10.5" fill="#5a5a66" text-anchor="middle">music-flo.com/api (unofficial)</text>
+        <text x="510" y="88" font-size="10.5" fill="#5a5a66" text-anchor="middle">+ FLO image CDN for covers</text>
+        <line x1="232" y1="80" x2="388" y2="70" stroke="#3f3fff" stroke-width="2" marker-end="url(#ar)"/>
+        <text x="310" y="64" font-size="10" fill="#3f3fff" text-anchor="middle">HTTPS, read only</text>
+
+        <!-- Web only -->
+        <rect x="390" y="140" width="240" height="90" rx="12" fill="#fafafa" stroke="#bdbdc7" stroke-dasharray="5 4"/>
+        <text x="510" y="162" font-size="11" font-weight="700" fill="#5a5a66" text-anchor="middle">Web version only</text>
+        <text x="510" y="184" font-size="10.5" fill="#5a5a66" text-anchor="middle">Cloudflare Workers: hosts the page</text>
+        <text x="510" y="202" font-size="10.5" fill="#5a5a66" text-anchor="middle">gstatic.com (Google): CanvasKit</text>
+        <text x="510" y="218" font-size="10.5" fill="#5a5a66" text-anchor="middle">engine and fallback fonts</text>
+        <line x1="232" y1="104" x2="388" y2="180" stroke="#8a8a96" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ag)"/>
+      </svg>
+    </div>
+    <ul>
+      <li>The app talks straight to FLO's public web API, the same JSON endpoints the music-flo.com website uses. It only reads: chart list, chart tracks, track durations, playlist contents.</li>
+      <li>There is no backend of its own, no accounts and no analytics, ads or crash reporting.</li>
+      <li>Results are cached in memory for 10 minutes. Failed requests are retried up to twice with a 15 second limit per attempt.</li>
+      <li>The web build loads Flutter's rendering engine (CanvasKit) and, when needed, fallback fonts from Google's gstatic.com. The native apps do not.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">6</span>Privacy and data</h2>
+    <ul>
+      <li><b>The developer collects nothing.</b> No account, no tracking, no data sent to the developer.</li>
+      <li><b>FLO sees the requests.</b> Because the app loads data directly from FLO, FLO sees the device's IP address, user agent and which chart or playlist was opened, under FLO's own privacy policy.</li>
+      <li><b>On the web, two more parties:</b> Cloudflare (the host) and Google (gstatic.com) see ordinary request metadata such as IP address and user agent.</li>
+      <li><b>History, favorites and the language choice stay on the device.</b> Users can clear history, unstar favorites, or uninstall. On Android, cloud backup and device transfer of app data are turned off (not tested on a device). On iOS, a normal iCloud or Finder backup still includes them.</li>
+      <li><b>Permissions:</b> Android asks for Internet access only. The iOS privacy manifest declares no tracking and no collected data.</li>
+    </ul>
+    <p class="note">A privacy policy in English, Korean and Russian is published with the web build at /privacy.html.</p>
+  </section>
+
+  <div class="foot"><span>FLO Playlists, product overview</span><span>4</span></div>
+</div>
+
+<!-- Page 5 -->
+<div class="page">
+  <section>
+    <h2><span class="n">7</span>Limitations and dependencies</h2>
+    <ul>
+      <li><b>Unofficial, undocumented API.</b> The FLO endpoints were taken from the music-flo.com web bundle. FLO can change or block them without notice, and the app would stop loading data until it is updated.</li>
+      <li><b>FLO's terms.</b> FLO's robots.txt disallows <code>/api/</code> for crawlers. The app does not crawl: it makes a few requests when a user opens a screen (one for the chart list, three for a chart, one for a playlist). FLO's terms of service still need to be read before any public release.</li>
+      <li><b>Brand name.</b> The app name contains the FLO trademark. A store could reject it for that reason. Not checked with any store.</li>
+      <li><b>Viewer only.</b> No playback and no lyrics. "Open track in FLO" hands off to the FLO app or website.</li>
+      <li><b>Only chart and curated playlist links.</b> Other music-flo.com pages are not supported. On Android 12 and later, music-flo.com links open in the browser until the user enables them for the app in system settings, because the app cannot be verified as a handler for FLO's domain.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">8</span>Current status: v1.0.0</h2>
+    <div class="status">
+      <div class="ok"><b>Web: live</b>Deployed on Cloudflare Workers, with deep links and the privacy page.</div>
+      <div class="ok"><b>Code quality gates</b>CI runs static analysis, unit, widget and accessibility tests, an end-to-end test and a web build on every push.</div>
+      <div class="open"><b>Native builds not verified</b>Android, iOS, macOS, Windows and Linux are configured, but none has been checked on a real device or machine.</div>
+      <div class="open"><b>Release pipeline</b>One earlier run failed on Android; the cause was fixed. A full successful run is not confirmed.</div>
+      <div class="open"><b>iOS share sheet</b>Receiving shared links on iOS needs a Share Extension target that is not created yet.</div>
+      <div class="open"><b>Store submission</b>Not done. Needs store signing (Android key, Apple account), the store privacy forms and an owner decision on the name.</div>
+    </div>
+  </section>
+
+  <section>
+    <h3>Who it is useful for</h3>
+    <p>Anyone who follows FLO charts or playlists and wants the track list outside the FLO app: to read it on a desktop, filter new entries, or paste it into a document or spreadsheet. It needs no sign-up and stores nothing off the device.</p>
+  </section>
+
+  <p class="note">All facts in this overview come from the project repository (README, privacy notes and policy, app code, release workflow, hosting config), December 2026. Screenshots are from the web build; chart content is live FLO data at capture time.</p>
+
+  <div class="foot"><span>FLO Playlists, product overview</span><span>5</span></div>
+</div>
+
+</body>
+</html>

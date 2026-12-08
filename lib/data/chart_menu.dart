@@ -1,7 +1,9 @@
-import 'flo_exception.dart';
-import 'flo_link.dart';
+import 'package:flo_playlists/data/flo_exception.dart';
+import 'package:flo_playlists/data/flo_link.dart';
+import 'package:flutter/foundation.dart' show immutable;
 
 /// One entry of FLO's chart list: an id and the name FLO gives it (Korean).
+@immutable
 class ChartMenuItem {
   const ChartMenuItem({required this.id, required this.name});
 

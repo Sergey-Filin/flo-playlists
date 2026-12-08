@@ -6,13 +6,13 @@ import 'package:flo_playlists/ui/track_list.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-final _tracks = [
+final List<Track> _tracks = [
   for (var i = 0; i < 40; i++)
     Track(id: i, title: 'Song $i', artist: 'A', album: ''),
 ];
 
 /// Longest entrance of any row: the capped delay plus the fade itself.
-final _entrance = Motion.staggerCap + Motion.medium;
+final Duration _entrance = Motion.staggerCap + Motion.medium;
 
 Widget _list(
   List<int> visible, {

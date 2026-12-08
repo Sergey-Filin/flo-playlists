@@ -2,7 +2,7 @@
 
 This follows the receive_sharing_intent 1.9.0 README (iOS section). The host app side is already done in ios/Runner/Info.plist (the ShareMedia URL scheme). Runner Info.plist has no AppGroupId key on purpose, see step 5. The extension itself is a new Xcode target, which has to be created in Xcode. Nothing here has been built or verified, because Xcode is not usable on the machine where this was written.
 
-The bundle id of Runner is currently com.example.floPlaylists. Change it to your own id before shipping, and use the same id when picking names below.
+The bundle id of Runner is io.github.sergeyfilin.floplaylists. Use the same id when picking names below.
 
 ## 1. Enable Swift Package Manager
 
@@ -56,13 +56,13 @@ Runner already gets the plugin from Flutter. The extension needs it too, because
 
 The plugin reads the AppGroupId key from Info.plist and falls back to a default only when the key is missing (receive_sharing_intent 1.9.0, ReceiveSharingIntentPlugin.swift `handleUrl` and RSIShareViewController.swift `loadIds`):
 
-- Runner uses `group.<Runner bundle id>`, so `group.com.example.floPlaylists`.
-- The extension takes its own bundle id, drops the last dot component and uses `group.<that>`. With the extension id `com.example.floPlaylists.ShareExtension` this is again `group.com.example.floPlaylists`.
+- Runner uses `group.<Runner bundle id>`, so `group.io.github.sergeyfilin.floplaylists`.
+- The extension takes its own bundle id, drops the last dot component and uses `group.<that>`. With the extension id `io.github.sergeyfilin.floplaylists.ShareExtension` this is again `group.io.github.sergeyfilin.floplaylists`.
 
 So the default setup needs no AppGroupId key and no build setting:
 
 - Keep the extension bundle id as `<Runner bundle id>.<one component>` (Xcode does this by default).
-- In Signing & Capabilities, add the App Groups capability to BOTH targets, Runner and Share Extension, with the group `group.com.example.floPlaylists` (match your real bundle id). This also creates Runner.entitlements and the extension entitlements file.
+- In Signing & Capabilities, add the App Groups capability to BOTH targets, Runner and Share Extension, with the group `group.io.github.sergeyfilin.floplaylists`. This also creates Runner.entitlements and the extension entitlements file.
 
 Do not add `AppGroupId = $(CUSTOM_GROUP_ID)` unless you also define CUSTOM_GROUP_ID. An undefined build setting expands to an empty string, the plugin then gets "" instead of nil, the fallback is skipped and UserDefaults opens with an empty suite name. Sharing fails without any error.
 

@@ -2,8 +2,8 @@ import 'package:flo_playlists/data/models.dart';
 import 'package:flo_playlists/l10n/app_localizations.dart';
 import 'package:flo_playlists/main.dart';
 import 'package:flo_playlists/ui/track_details_sheet.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,8 +57,8 @@ void _mock(
   MethodChannel channel,
   Future<Object?> Function(MethodCall call) handler,
 ) {
-  final messenger = tester.binding.defaultBinaryMessenger;
-  messenger.setMockMethodCallHandler(channel, handler);
+  final messenger = tester.binding.defaultBinaryMessenger
+    ..setMockMethodCallHandler(channel, handler);
   addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 }
 
@@ -72,7 +72,7 @@ List<int> _lineBreaks(RenderParagraph paragraph, String text) {
   }
 
   final breaks = <int>[];
-  double? previous = top(0);
+  var previous = top(0);
   for (var i = 1; i < text.length; i++) {
     final current = top(i);
     if (previous != null && current != null && current > previous) {
@@ -123,7 +123,7 @@ void main() {
     await _open(tester, _track, locale: const Locale('ru'));
     expect(find.text('О треке'), findsOneWidget);
     expect(find.text('Исполнитель'), findsOneWidget);
-    expect(find.text('Открыть трек во FLO'), findsOneWidget);
+    expect(find.text('Открыть трек в FLO'), findsOneWidget);
   });
 
   testWidgets('Korean labels', (tester) async {
@@ -147,6 +147,22 @@ void main() {
     expect(copied, '이 밤을 빌려 말해요');
     expect(find.text('Track details'), findsNothing);
     expect(find.text('Title copied'), findsOneWidget);
+  });
+
+  testWidgets('copy title failure shows an error snack', (tester) async {
+    _mock(tester, SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        throw PlatformException(code: 'denied');
+      }
+      return null;
+    });
+    await _open(tester, _track);
+    await tester.tap(find.text('Copy title'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Track details'), findsNothing);
+    expect(find.text("Couldn't copy to the clipboard"), findsOneWidget);
+    expect(find.text('Title copied'), findsNothing);
   });
 
   for (final handled in [true, false]) {

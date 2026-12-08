@@ -31,6 +31,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pasteTooltip => 'Вставить';
 
   @override
+  String get languageTooltip => 'Язык';
+
+  @override
+  String get languageSystem => 'Как в системе';
+
+  @override
   String get showTracks => 'Показать треки';
 
   @override
@@ -53,6 +59,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get clipboardEmpty => 'Буфер обмена пуст';
+
+  @override
+  String get clipboardPasteFailed => 'Не удалось прочитать буфер обмена';
+
+  @override
+  String get clipboardCopyFailed => 'Не удалось скопировать в буфер обмена';
 
   @override
   String get sharedTextHasNoLink =>
@@ -255,12 +267,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sortDuration => 'Длительность';
 
   @override
-  String get sortAscending => 'По возрастанию';
-
-  @override
-  String get sortDescending => 'По убыванию';
-
-  @override
   String get rankNew => 'NEW';
 
   @override
@@ -373,7 +379,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get trackDuration => 'Длительность';
 
   @override
-  String get openTrackInFlo => 'Открыть трек во FLO';
+  String get openTrackInFlo => 'Открыть трек в FLO';
 
   @override
   String get copyTitle => 'Скопировать название';
@@ -406,4 +412,25 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get filterNewOnly => 'Только новые';
+
+  @override
+  String get moreActions => 'Ещё';
+
+  @override
+  String get noNewTracksMessage => 'Новых треков в этом списке сейчас нет.';
+
+  @override
+  String get showAllTracks => 'Показать все треки';
+
+  @override
+  String get clearFilters => 'Сбросить поиск и фильтр';
+
+  @override
+  String get historyCleared => 'История очищена';
+
+  @override
+  String get undo => 'Отменить';
+
+  @override
+  String get exportCsvCopied => 'CSV скопирован в буфер обмена';
 }

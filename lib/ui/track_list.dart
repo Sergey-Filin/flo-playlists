@@ -1,14 +1,14 @@
 import 'dart:math' as math;
 
+import 'package:flo_playlists/data/models.dart';
+import 'package:flo_playlists/ui/common.dart';
+import 'package:flo_playlists/ui/motion.dart';
+import 'package:flo_playlists/ui/strings.dart';
+import 'package:flo_playlists/ui/track_details_sheet.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../data/models.dart';
-import 'common.dart';
-import 'motion.dart';
-import 'strings.dart';
-import 'track_details_sheet.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 /// [key] with the platform's main shortcut modifier: Cmd on Apple
 /// platforms, Ctrl elsewhere.
@@ -26,53 +26,6 @@ SingleActivator primaryShortcut(BuildContext context, LogicalKeyboardKey key) {
 /// text size. When large text leaves too little room for titles, the
 /// duration moves under the title and then the cover is dropped.
 class TrackColumns {
-  const TrackColumns._({
-    required this.wide,
-    required this.numberWidth,
-    required this.durationWidth,
-    this.durationInline = false,
-    this.showCover = true,
-  });
-
-  static const numberGap = 8.0;
-  static const coverGap = 16.0;
-  static const columnGap = 16.0;
-  static const titleFlex = 5;
-  static const albumFlex = 3;
-  static const rankIconSize = 14.0;
-
-  final bool wide;
-  final double numberWidth;
-  final double durationWidth;
-
-  /// Duration shown as a line under the title instead of its own column.
-  final bool durationInline;
-  final bool showCover;
-
-  double get start => wide ? 16 : 8;
-  double get end => wide ? 24 : 16;
-  double get coverSize => wide ? 40 : 48;
-
-  /// Width from the number column's start edge to the title.
-  double get titleOffset =>
-      numberWidth + numberGap + (showCover ? coverSize + coverGap : 0);
-  EdgeInsetsDirectional get padding =>
-      EdgeInsetsDirectional.only(start: start, end: end);
-
-  static TextStyle? numberStyle(ThemeData theme) =>
-      theme.textTheme.titleSmall?.copyWith(fontFeatures: tabularFigures);
-
-  static TextStyle? durationStyle(ThemeData theme) =>
-      theme.textTheme.bodyMedium?.copyWith(fontFeatures: tabularFigures);
-
-  static TextStyle? rankStyle(ThemeData theme) => theme.textTheme.labelSmall
-      ?.copyWith(fontWeight: FontWeight.w700, fontFeatures: tabularFigures);
-
-  /// How many times [TrackColumns.measure] ran; lets tests check that
-  /// [TrackColumnsCache] skips the text layout.
-  @visibleForTesting
-  static int debugMeasureCount = 0;
-
   /// Measures the widest number, rank badge and duration in [tracks] for a
   /// list that is [maxWidth] wide.
   ///
@@ -112,11 +65,12 @@ class TrackColumns {
       final rank = t.rank;
       if (rank == null) continue;
       final label = width(widest(rank.placesLabel), badgeStyle);
+      final icon = scaler.scale(rankIconSize);
       final w = switch (rank.trend) {
-        RankTrend.up || RankTrend.down => rankIconSize + label,
+        RankTrend.up || RankTrend.down => icon + label,
         RankTrend.same => width('-', badgeStyle),
         RankTrend.isNew => width(context.l10n.rankNew, badgeStyle) + 8,
-        RankTrend.rising => 8 + rankIconSize + (rank.places > 0 ? label : 0),
+        RankTrend.rising => 8 + icon + (rank.places > 0 ? label : 0),
       };
       number = math.max(number, w);
     }
@@ -154,6 +108,53 @@ class TrackColumns {
     }
     return columns;
   }
+
+  const TrackColumns._({
+    required this.wide,
+    required this.numberWidth,
+    required this.durationWidth,
+    this.durationInline = false,
+    this.showCover = true,
+  });
+
+  static const numberGap = 8.0;
+  static const coverGap = 16.0;
+  static const columnGap = 16.0;
+  static const titleFlex = 4;
+  static const albumFlex = 3;
+  static const rankIconSize = 14.0;
+
+  final bool wide;
+  final double numberWidth;
+  final double durationWidth;
+
+  /// Duration shown as a line under the title instead of its own column.
+  final bool durationInline;
+  final bool showCover;
+
+  double get start => wide ? 16 : 8;
+  double get end => wide ? 24 : 16;
+  double get coverSize => wide ? 40 : 48;
+
+  /// Width from the number column's start edge to the title.
+  double get titleOffset =>
+      numberWidth + numberGap + (showCover ? coverSize + coverGap : 0);
+  EdgeInsetsDirectional get padding =>
+      EdgeInsetsDirectional.only(start: start, end: end);
+
+  static TextStyle? numberStyle(ThemeData theme) =>
+      theme.textTheme.titleSmall?.copyWith(fontFeatures: tabularFigures);
+
+  static TextStyle? durationStyle(ThemeData theme) =>
+      theme.textTheme.bodyMedium?.copyWith(fontFeatures: tabularFigures);
+
+  static TextStyle? rankStyle(ThemeData theme) => theme.textTheme.labelSmall
+      ?.copyWith(fontWeight: FontWeight.w700, fontFeatures: tabularFigures);
+
+  /// How many times [TrackColumns.measure] ran; lets tests check that
+  /// [TrackColumnsCache] skips the text layout.
+  @visibleForTesting
+  static int debugMeasureCount = 0;
 
   TrackColumns _copy({bool? durationInline, bool? showCover}) => TrackColumns._(
     wide: wide,
@@ -203,6 +204,7 @@ class TrackColumnsCache {
   }
 }
 
+@immutable
 class _MeasureKey {
   const _MeasureKey({
     required this.tracks,
@@ -255,7 +257,7 @@ class _MeasureKey {
 
 /// Text that never wraps; shrinks instead if it still does not fit.
 class _OneLine extends StatelessWidget {
-  const _OneLine(this.text, {this.style, required this.alignment});
+  const _OneLine(this.text, {required this.alignment, this.style});
 
   final String text;
   final TextStyle? style;
@@ -351,11 +353,14 @@ class RankIndicator extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final style = TrackColumns.rankStyle(theme);
+    // The arrows grow with the text next to them.
+    final iconSize = MediaQuery.textScalerOf(context)
+        .scale(TrackColumns.rankIconSize);
 
     Widget arrow(IconData icon, Color color) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: TrackColumns.rankIconSize, color: color),
+        Icon(icon, size: iconSize, color: color),
         Text(rank.placesLabel, style: style?.copyWith(color: color)),
       ],
     );
@@ -394,10 +399,7 @@ class RankIndicator extends StatelessWidget {
         scheme.errorContainer,
         scheme.onErrorContainer,
         [
-          const Icon(
-            Icons.trending_up_rounded,
-            size: TrackColumns.rankIconSize,
-          ),
+          Icon(Icons.trending_up_rounded, size: iconSize),
           if (rank.places > 0) Text(rank.placesLabel),
         ],
       ),
@@ -410,22 +412,38 @@ class TrackRow extends StatelessWidget {
   const TrackRow({
     super.key,
     required this.position,
-    required Track this.track,
+    required this.track,
     required this.columns,
     this.highlightTop = true,
     this.isChart = false,
-  });
+  }) : isPlaceholder = false;
 
-  const TrackRow.skeleton({super.key, required this.columns})
-    : position = 0,
-      track = null,
+  /// A loading row: the real row layout filled with [placeholderTrack], to
+  /// be painted as bones by a [Skeletonizer] above it. No cover is fetched,
+  /// no actions, no entrance animation, nothing for screen readers.
+  const TrackRow.skeleton({required this.columns, super.key, this.position = 0})
+    : track = placeholderTrack,
       highlightTop = false,
-      isChart = false;
+      isChart = false,
+      isPlaceholder = true;
+
+  /// Stand-in data for loading rows. Text lengths are typical of real
+  /// tracks so the bones have a realistic width; there is no cover URL.
+  static const placeholderTrack = Track(
+    id: -1,
+    title: 'Placeholder track title',
+    artist: 'Artist name',
+    album: 'Placeholder album',
+    duration: Duration(minutes: 3, seconds: 45),
+  );
 
   /// Zero-based position in the original list.
   final int position;
-  final Track? track;
+  final Track track;
   final TrackColumns columns;
+
+  /// Built by [TrackRow.skeleton].
+  final bool isPlaceholder;
 
   /// Colors the first three numbers, like chart podium places.
   final bool highlightTop;
@@ -447,77 +465,64 @@ class TrackRow extends StatelessWidget {
 
     final number = SizedBox(
       width: columns.numberWidth,
-      child: t == null
-          ? const Center(child: SkeletonBox(width: 16, height: 14))
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _OneLine(
-                  '${position + 1}',
-                  alignment: AlignmentDirectional.center,
-                  style: TrackColumns.numberStyle(theme)?.copyWith(
-                    color: highlightTop && position < 3
-                        ? scheme.primary
-                        : scheme.onSurfaceVariant,
-                  ),
-                ),
-                if (t.rank != null) ...[
-                  const SizedBox(height: 2),
-                  RankIndicator(rank: t.rank!),
-                ],
-              ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _OneLine(
+            '${position + 1}',
+            alignment: AlignmentDirectional.center,
+            style: TrackColumns.numberStyle(theme)?.copyWith(
+              color: highlightTop && position < 3
+                  ? scheme.primary
+                  : scheme.onSurfaceVariant,
             ),
+          ),
+          if (t.rank != null) ...[
+            const SizedBox(height: 2),
+            RankIndicator(rank: t.rank!),
+          ],
+        ],
+      ),
     );
 
     final titleBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
-      children: t == null
-          ? const [
-              SkeletonBox(width: 180, height: 16),
-              SizedBox(height: 6),
-              SkeletonBox(width: 110, height: 13),
-            ]
-          : [
-              Text(
-                t.title,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w500,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                // Narrow rows have no album column, so put it next to the artist.
-                wide || t.album.isEmpty ? t.artist : '${t.artist} · ${t.album}',
-                style: muted,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (columns.durationInline && t.duration != null)
-                _OneLine(
-                  formatTrackDuration(t.duration!),
-                  alignment: AlignmentDirectional.centerStart,
-                  style: TrackColumns.durationStyle(theme)
-                      ?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-            ],
+      children: [
+        Text(
+          t.title,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.w500,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          // Narrow rows have no album column, so put it next to the artist.
+          wide || t.album.isEmpty ? t.artist : '${t.artist} · ${t.album}',
+          style: muted,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        if (columns.durationInline && t.duration != null)
+          _OneLine(
+            formatTrackDuration(t.duration!),
+            alignment: AlignmentDirectional.centerStart,
+            style: TrackColumns.durationStyle(theme)
+                ?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+      ],
     );
 
     final duration = SizedBox(
       width: columns.durationWidth,
-      child: t == null
-          ? const Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: SkeletonBox(width: 32, height: 14),
-            )
-          : _OneLine(
-              t.duration == null ? '-' : formatTrackDuration(t.duration!),
-              alignment: AlignmentDirectional.centerEnd,
-              style: TrackColumns.durationStyle(theme)
-                  ?.copyWith(color: scheme.onSurfaceVariant),
-            ),
+      child: _OneLine(
+        t.duration == null ? '-' : formatTrackDuration(t.duration!),
+        alignment: AlignmentDirectional.centerEnd,
+        style: TrackColumns.durationStyle(theme)
+            ?.copyWith(color: scheme.onSurfaceVariant),
+      ),
     );
 
     final row = ConstrainedBox(
@@ -529,12 +534,12 @@ class TrackRow extends StatelessWidget {
             number,
             const SizedBox(width: TrackColumns.numberGap),
             if (columns.showCover) ...[
-              t == null
-                  ? SkeletonBox(
-                      width: columns.coverSize,
-                      height: columns.coverSize,
-                    )
-                  : Cover(url: t.coverUrl, size: columns.coverSize, radius: 6),
+              if (isPlaceholder)
+                Skeleton.leaf(
+                  child: Cover(url: null, size: columns.coverSize, radius: 6),
+                )
+              else
+                Cover(url: t.coverUrl, size: columns.coverSize, radius: 6),
               const SizedBox(width: TrackColumns.coverGap),
             ],
             Expanded(flex: TrackColumns.titleFlex, child: titleBlock),
@@ -542,17 +547,12 @@ class TrackRow extends StatelessWidget {
               const SizedBox(width: TrackColumns.columnGap),
               Expanded(
                 flex: TrackColumns.albumFlex,
-                child: t == null
-                    ? const Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: SkeletonBox(width: 120, height: 14),
-                      )
-                    : Text(
-                        t.album,
-                        style: muted,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                child: Text(
+                  t.album,
+                  style: muted,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
             if (!columns.durationInline) ...[
@@ -564,7 +564,7 @@ class TrackRow extends StatelessWidget {
       ),
     );
 
-    if (t == null) return ExcludeSemantics(child: row);
+    if (isPlaceholder) return ExcludeSemantics(child: row);
     return _TrackRowActions(
       track: t,
       isChart: isChart,
@@ -573,9 +573,10 @@ class TrackRow extends StatelessWidget {
       child: _RowEntrance(
         child: Semantics(
           label: [
-            isChart
-                ? l10n.chartPosition(position + 1)
-                : l10n.trackPosition(position + 1),
+            if (isChart)
+              l10n.chartPosition(position + 1)
+            else
+              l10n.trackPosition(position + 1),
             ?l10n.rankSemantics(t.rank),
             t.title,
             if (t.artist.trim().isNotEmpty) l10n.byArtist(t.artist),
@@ -592,8 +593,8 @@ class TrackRow extends StatelessWidget {
 
 /// Rows that enter in one frame of one scroll view, counted in build order.
 class _EntranceBatch {
-  var open = true;
-  var next = 0;
+  bool open = true;
+  int next = 0;
 }
 
 /// Fades and lifts a track row into place when the list first shows up.
@@ -615,38 +616,20 @@ class _RowEntrance extends StatefulWidget {
   State<_RowEntrance> createState() => _RowEntranceState();
 }
 
-class _RowEntranceState extends State<_RowEntrance>
-    with SingleTickerProviderStateMixin {
+class _RowEntranceState extends State<_RowEntrance> {
   static final _batches = Expando<_EntranceBatch>('row entrance');
 
-  /// Null until the first [didChangeDependencies] decides how the row
-  /// enters; the decision is never revisited.
-  Animation<double>? _progress;
-  AnimationController? _controller;
+  /// Place of this row in the entrance, or null when it appears at once.
+  /// Decided in the first [didChangeDependencies] and never revisited.
+  int? _index;
+  bool _decided = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_progress != null) return;
-    final index = _entranceIndex();
-    if (index == null) {
-      _progress = kAlwaysCompleteAnimation;
-      return;
-    }
-    final delay = Motion.staggerDelay(index);
-    final total = delay + Motion.medium;
-    final controller = _controller = AnimationController(
-      vsync: this,
-      duration: total,
-    )..forward();
-    _progress = CurvedAnimation(
-      parent: controller,
-      curve: Interval(
-        delay.inMicroseconds / total.inMicroseconds,
-        1,
-        curve: Motion.enter,
-      ),
-    );
+    if (_decided) return;
+    _decided = true;
+    _index = _entranceIndex();
   }
 
   /// Place of this row in the entrance, or null when it should not animate.
@@ -666,26 +649,15 @@ class _RowEntranceState extends State<_RowEntrance>
   }
 
   @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final progress = _progress!;
-    return FadeTransition(
-      opacity: progress,
+    final index = _index;
+    return Entrance(
+      delay: index == null ? Duration.zero : Motion.staggerDelay(index),
+      slide: _RowEntrance.lift,
+      animate: index != null,
       // Screen readers get the row right away, even while it fades in.
       alwaysIncludeSemantics: true,
-      child: AnimatedBuilder(
-        animation: progress,
-        child: widget.child,
-        builder: (context, child) => Transform.translate(
-          offset: Offset(0, _RowEntrance.lift * (1 - progress.value)),
-          child: child,
-        ),
-      ),
+      child: widget.child,
     );
   }
 }
@@ -736,8 +708,14 @@ class _TrackRowActionsState extends State<_TrackRowActions> {
 
   Future<void> _copyTitle() async {
     final l10n = context.l10n;
-    await Clipboard.setData(ClipboardData(text: widget.track.title));
-    if (mounted) showSnack(context, l10n.titleCopied);
+    String message;
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.track.title));
+      message = l10n.titleCopied;
+    } on Object {
+      message = l10n.clipboardCopyFailed;
+    }
+    if (mounted) showSnack(context, message);
   }
 
   void _showDetails() => showTrackDetails(

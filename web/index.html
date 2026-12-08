@@ -87,6 +87,15 @@
       background: #3f3fff;
       animation: splash-slide 1.2s ease-in-out infinite;
     }
+    #splash .msg {
+      max-width: 280px;
+      margin: 0;
+      text-align: center;
+      font-size: 15px;
+      line-height: 1.4;
+    }
+    #splash .msg a { color: #3f3fff; }
+    #splash .msg[hidden] { display: none; }
     @keyframes splash-slide {
       from { transform: translateX(-100%); }
       to { transform: translateX(250%); }
@@ -98,6 +107,7 @@
       }
       #splash .bar { background: rgba(192, 193, 255, 0.2); }
       #splash .bar::after { background: #c0c1ff; }
+      #splash .msg a { color: #c0c1ff; }
     }
     @media (prefers-reduced-motion: reduce) {
       #splash { transition: none; }
@@ -112,22 +122,71 @@
   <div id="splash" role="status" aria-label="Loading FLO Playlists">
     <div class="name" aria-hidden="true">FLO Playlists</div>
     <div class="bar" aria-hidden="true"></div>
+    <p class="msg" hidden><span></span> <a href=""></a></p>
   </div>
   <script>
-    // The engine fires "flutter-first-frame" on window once the app has
-    // drawn; the splash fades out and is removed then.
-    window.addEventListener('flutter-first-frame', function () {
+    (function () {
+      var texts = {
+        en: { loading: 'Loading FLO Playlists', failed: 'The app failed to load.', reload: 'Reload' },
+        ko: { loading: 'FLO Playlists 로딩 중', failed: '앱을 불러오지 못했습니다.', reload: '새로고침' },
+        ru: { loading: 'Загрузка FLO Playlists', failed: 'Приложение не загрузилось.', reload: 'Перезагрузить' }
+      };
+      var lang = String(navigator.language || 'en').slice(0, 2).toLowerCase();
+      if (!texts[lang]) lang = 'en';
+      var t = texts[lang];
+      document.documentElement.lang = lang;
+
       var splash = document.getElementById('splash');
-      if (!splash) return;
-      var reduce = window.matchMedia &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reduce) {
-        splash.remove();
-        return;
+      splash.setAttribute('aria-label', t.loading);
+
+      var started = false;
+      var timer;
+
+      // Swaps the progress bar for an error message with a reload link.
+      function fail() {
+        if (started || !splash.isConnected) return;
+        clearTimeout(timer);
+        var msg = splash.querySelector('.msg');
+        var link = msg.querySelector('a');
+        msg.querySelector('span').textContent = t.failed;
+        link.textContent = t.reload;
+        link.addEventListener('click', function (e) {
+          e.preventDefault();
+          location.reload();
+        });
+        splash.querySelector('.bar').remove();
+        splash.setAttribute('role', 'alert');
+        splash.setAttribute('aria-label', t.failed);
+        msg.hidden = false;
       }
-      splash.classList.add('done');
-      setTimeout(function () { splash.remove(); }, 250);
-    }, { once: true });
+
+      // No first frame within 60 s means the engine is stuck or failed. The
+      // engine downloads the bundled fonts (about 3.9 MB) before it draws,
+      // so a shorter limit shows a false error on slow networks.
+      timer = setTimeout(fail, 60000);
+
+      // Script load errors (flutter_bootstrap.js, main.dart.js, engine)
+      // don't bubble, so listen in the capture phase.
+      window.addEventListener('error', function (e) {
+        if (e.target && e.target.tagName === 'SCRIPT') fail();
+      }, true);
+
+      // The engine fires "flutter-first-frame" on window once the app has
+      // drawn; the splash fades out and is removed then.
+      window.addEventListener('flutter-first-frame', function () {
+        started = true;
+        clearTimeout(timer);
+        if (!splash.isConnected) return;
+        var reduce = window.matchMedia &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduce) {
+          splash.remove();
+          return;
+        }
+        splash.classList.add('done');
+        setTimeout(function () { splash.remove(); }, 250);
+      }, { once: true });
+    })();
   </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.

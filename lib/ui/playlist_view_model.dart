@@ -1,9 +1,10 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
 
-import '../data/flo_exception.dart';
-import '../data/flo_link.dart';
-import '../data/models.dart';
-import '../data/playlist_repository.dart';
+import 'package:flo_playlists/data/flo_exception.dart';
+import 'package:flo_playlists/data/flo_link.dart';
+import 'package:flo_playlists/data/models.dart';
+import 'package:flo_playlists/data/playlist_repository.dart';
+import 'package:flutter/foundation.dart';
 
 enum PlaylistStatus { loading, data, error }
 
@@ -21,6 +22,10 @@ class PositionedTrack {
 
 /// State of one playlist screen: loading, data or error, plus a
 /// [refreshing] flag and the search, new-only filter and sort settings.
+///
+/// One view model is one opening of the page. It records the playlist in
+/// the repository's history once, when the opening load (or a retry after
+/// it failed) settles with something on screen. Refreshes don't record.
 class PlaylistViewModel extends ChangeNotifier {
   PlaylistViewModel({required this.repository, required this.link}) {
     final cached = repository.peek(link);
@@ -28,7 +33,7 @@ class PlaylistViewModel extends ChangeNotifier {
       _playlist = cached;
       _status = PlaylistStatus.data;
     }
-    _load(forceRefresh: false, quiet: cached != null);
+    unawaited(_load(forceRefresh: false, quiet: cached != null));
   }
 
   final PlaylistRepository repository;
@@ -62,11 +67,11 @@ class PlaylistViewModel extends ChangeNotifier {
 
   /// True when the loaded list has at least one NEW entry, so a new-only
   /// filter can find something. Only charts carry rank data.
-  bool get hasNewTracks =>
-      _playlist?.tracks.any(_isNew) ?? false;
+  bool get hasNewTracks => _playlist?.tracks.any(_isNew) ?? false;
 
   List<PositionedTrack>? _visible;
   bool _disposed = false;
+  bool _recordedOpen = false;
 
   /// Number of the latest request started, and of the request whose data
   /// is on screen. A response older than the data shown is dropped, so a
@@ -102,7 +107,7 @@ class PlaylistViewModel extends ChangeNotifier {
     try {
       _setPlaylist(await repository.load(link, forceRefresh: true), seq);
       return null;
-    } catch (e) {
+    } on Object catch (e) {
       return _kindOf(e);
     } finally {
       _refreshing = false;
@@ -150,7 +155,10 @@ class PlaylistViewModel extends ChangeNotifier {
         await repository.load(link, forceRefresh: forceRefresh),
         seq,
       );
-    } catch (e) {
+      _recordOpen();
+    } on Object catch (e) {
+      // A failed background check still counts as an open of cached data.
+      _recordOpen();
       // A newer request owns the screen now.
       if (seq != _requestSeq) return;
       // A failed background check keeps the cached data on screen.
@@ -159,6 +167,19 @@ class PlaylistViewModel extends ChangeNotifier {
       _error = _kindOf(e);
       _notify();
     }
+  }
+
+  /// Adds what is on screen to the history, once per view model. Nothing
+  /// is recorded without data. A load that lands after the page was closed
+  /// still counts: the user did open it.
+  void _recordOpen() {
+    final playlist = _playlist;
+    final history = repository.history;
+    if (_recordedOpen || playlist == null || history == null) {
+      return;
+    }
+    _recordedOpen = true;
+    unawaited(history.record(playlist));
   }
 
   void _setPlaylist(Playlist p, int seq) {
@@ -188,7 +209,8 @@ class PlaylistViewModel extends ChangeNotifier {
     result.sort((a, b) {
       // Tracks without a duration stay at the end in both directions.
       if (_sort == TrackSort.duration) {
-        final da = a.track.duration, db = b.track.duration;
+        final da = a.track.duration;
+        final db = b.track.duration;
         if (da == null && db == null) return a.position.compareTo(b.position);
         if (da == null) return 1;
         if (db == null) return -1;

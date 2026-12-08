@@ -1,31 +1,36 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flo_playlists/data/flo_exception.dart';
+import 'package:flo_playlists/data/flo_link.dart';
+import 'package:flo_playlists/data/history_store.dart';
+import 'package:flo_playlists/data/models.dart';
+import 'package:flo_playlists/data/playlist_repository.dart';
+import 'package:flo_playlists/l10n/app_localizations.dart';
+import 'package:flo_playlists/ui/common.dart';
+import 'package:flo_playlists/ui/export.dart';
+import 'package:flo_playlists/ui/hero_tags.dart';
+import 'package:flo_playlists/ui/home_page.dart';
+import 'package:flo_playlists/ui/motion.dart';
+import 'package:flo_playlists/ui/playlist_view_model.dart';
+import 'package:flo_playlists/ui/strings.dart';
+import 'package:flo_playlists/ui/track_list.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-import '../data/flo_exception.dart';
-import '../data/flo_link.dart';
-import '../data/history_store.dart';
-import '../data/models.dart';
-import '../data/playlist_repository.dart';
-import '../l10n/app_localizations.dart';
-import 'common.dart';
-import 'export.dart';
-import 'hero_tags.dart';
-import 'home_page.dart';
-import 'motion.dart';
-import 'playlist_view_model.dart';
-import 'strings.dart';
-import 'track_list.dart';
 
 /// Decode width of the header cover. One provider with this size feeds both
 /// the header image and the cover-derived color scheme.
 const _coverDecodeWidth = 600;
 
 const _maxContentWidth = 1280.0;
-const _headerPaneWidth = 360.0;
+
+/// Header pane of the two-pane layout: narrower in the "expanded" window
+/// class (840-1199) so the track list keeps room for its album column.
+double _headerPaneWidth(double windowWidth) =>
+    windowWidth >= 1200 ? 360.0 : 320.0;
 
 /// Strength of the cover tint at the top of the header gradient. Kept low
 /// so header text keeps AA contrast on any cover palette.
@@ -50,6 +55,11 @@ class _PlaylistPageState extends State<PlaylistPage> {
   String? _coverUrl;
   ImageProvider? _coverImage;
 
+  /// Cover of this link as the history remembers it. Shown (and flown in by
+  /// the Hero from the home screen) while the playlist loads.
+  String? _historyCoverUrl;
+  bool _historyChecked = false;
+
   // Palette taken from the cover art. Only valid for [_schemeBrightness].
   ColorScheme? _coverScheme;
   Brightness? _schemeBrightness;
@@ -64,13 +74,18 @@ class _PlaylistPageState extends State<PlaylistPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_historyChecked) {
+      _historyChecked = true;
+      _historyCoverUrl = _rememberedCover();
+      if (_syncCover()) _schemeBrightness = null;
+    }
     final brightness = Theme.of(context).brightness;
     if (brightness != _schemeBrightness) {
       // Never show a palette made for the other brightness, not even while
       // the new one is computed.
       _schemeBrightness = brightness;
       _coverScheme = null;
-      _computeScheme();
+      unawaited(_computeScheme());
     }
   }
 
@@ -83,12 +98,26 @@ class _PlaylistPageState extends State<PlaylistPage> {
   }
 
   void _onViewModelChanged() {
-    if (_syncCover()) _computeScheme();
+    if (_syncCover()) unawaited(_computeScheme());
+  }
+
+  String? _rememberedCover() {
+    final store = HistoryScope.maybeOf(context);
+    if (store == null) return null;
+    for (final entry in [...store.favorites, ...store.history]) {
+      if (entry.link == widget.link && entry.coverUrl != null) {
+        return entry.coverUrl;
+      }
+    }
+    return null;
   }
 
   /// Updates the shared cover provider; true when the cover URL changed.
+  /// Until the playlist arrives the remembered cover stands in, so the
+  /// skeleton and the loaded header share one download.
   bool _syncCover() {
-    final url = _vm.playlist?.coverUrl;
+    final playlist = _vm.playlist;
+    final url = playlist == null ? _historyCoverUrl : playlist.coverUrl;
     if (url == _coverUrl) return false;
     _coverUrl = url;
     _coverImage = url == null
@@ -108,7 +137,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
           provider: provider,
           brightness: brightness,
         );
-      } catch (_) {
+      } on Object {
         // Fall back to the app palette when the cover can't be decoded.
         scheme = null;
       }
@@ -120,8 +149,16 @@ class _PlaylistPageState extends State<PlaylistPage> {
 
   Future<void> _copyLink() async {
     final l10n = context.l10n;
-    await Clipboard.setData(ClipboardData(text: widget.link.webUrl.toString()));
-    if (mounted) showSnack(context, l10n.linkCopied);
+    String message;
+    try {
+      await Clipboard.setData(
+        ClipboardData(text: widget.link.webUrl.toString()),
+      );
+      message = l10n.linkCopied;
+    } on Object {
+      message = l10n.clipboardCopyFailed;
+    }
+    if (mounted) showSnack(context, message);
   }
 
   Future<void> _openInFlo() async {
@@ -132,7 +169,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
         widget.link.webUrl,
         mode: LaunchMode.externalApplication,
       );
-    } catch (_) {
+    } on Object {
       opened = false;
     }
     if (!opened && mounted) showSnack(context, l10n.openInFloFailed);
@@ -162,7 +199,18 @@ class _PlaylistPageState extends State<PlaylistPage> {
     final theme = Theme.of(context);
     final scheme = _coverScheme;
     return AnimatedTheme(
-      data: scheme == null ? theme : theme.copyWith(colorScheme: scheme),
+      // Surfaces the theme derives from its own seed (scaffold, canvas)
+      // follow the cover palette too, or they would stay in seed colors.
+      data: scheme == null
+          ? theme
+          : theme.copyWith(
+              colorScheme: scheme,
+              scaffoldBackgroundColor: scheme.surface,
+              canvasColor: scheme.surface,
+            ),
+      // A color cross-fade, no movement: fine under reduced motion too.
+      duration: Motion.medium,
+      curve: Motion.standard,
       child: ListenableBuilder(
         listenable: _vm,
         builder: (context, _) => AnimatedSwitcher(
@@ -186,12 +234,17 @@ class _PlaylistPageState extends State<PlaylistPage> {
   /// wrappers under its own key, so a child that turns outgoing keeps its
   /// state instead of being rebuilt.
   static Widget _switcherLayout(Widget? current, List<Widget> previous) {
+    // HeroMode: the skeleton and the loaded header carry the same cover
+    // Hero tag; only the incoming one may take part in a flight.
     Widget wrap(Widget child, {required bool active}) => IgnorePointer(
       key: child.key,
       ignoring: !active,
       child: ExcludeSemantics(
         excluding: !active,
-        child: ExcludeFocus(excluding: !active, child: child),
+        child: ExcludeFocus(
+          excluding: !active,
+          child: HeroMode(enabled: active, child: child),
+        ),
       ),
     );
     return Stack(
@@ -203,9 +256,42 @@ class _PlaylistPageState extends State<PlaylistPage> {
     );
   }
 
-  Widget _buildBody(BuildContext context) {
+  /// "Open in FLO" and "Copy link": separate buttons where the app bar has
+  /// room, folded into an overflow menu in compact windows, where five
+  /// icons next to the back button would crowd the bar.
+  List<Widget> _linkActions(BuildContext context) {
     final l10n = context.l10n;
-    final actions = [
+    final compact = MediaQuery.sizeOf(context).width < mediumLayoutBreakpoint;
+    if (compact) {
+      return [
+        PopupMenuButton<_LinkAction>(
+          tooltip: l10n.moreActions,
+          icon: const Icon(Icons.more_vert_rounded),
+          onSelected: (action) => switch (action) {
+            _LinkAction.open => _openInFlo(),
+            _LinkAction.copy => _copyLink(),
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: _LinkAction.open,
+              child: ListTile(
+                leading: const Icon(Icons.open_in_new_rounded),
+                title: Text(l10n.openInFlo),
+              ),
+            ),
+            PopupMenuItem(
+              value: _LinkAction.copy,
+              child: ListTile(
+                leading: const Icon(Icons.link_rounded),
+                title: Text(l10n.copyLink),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(width: 4),
+      ];
+    }
+    return [
       IconButton(
         tooltip: l10n.openInFlo,
         onPressed: _openInFlo,
@@ -218,13 +304,21 @@ class _PlaylistPageState extends State<PlaylistPage> {
       ),
       const SizedBox(width: 4),
     ];
+  }
+
+  Widget _buildBody(BuildContext context) {
+    final l10n = context.l10n;
+    final actions = _linkActions(context);
 
     switch (_vm.status) {
       case PlaylistStatus.loading:
-        return SkeletonScope(
-          child: Semantics(
-            label: l10n.loadingPlaylist,
-            child: _PlaylistLayout.skeleton(actions: actions),
+        return Semantics(
+          label: l10n.loadingPlaylist,
+          child: _PlaylistLayout.skeleton(
+            link: widget.link,
+            actions: actions,
+            coverImage: _coverImage,
+            coverUrl: _coverUrl,
           ),
         );
       case PlaylistStatus.error:
@@ -290,6 +384,19 @@ class _PlaylistPageState extends State<PlaylistPage> {
   }
 }
 
+enum _LinkAction { open, copy }
+
+/// Stand-in playlist for the loading skeleton. The header and rows are
+/// built from it with the real widgets, so the skeleton has the shape of
+/// the page that replaces it. Its cover, if any, comes from the history.
+Playlist _placeholderPlaylist(FloLink link) => Playlist(
+  link: link,
+  name: 'Placeholder playlist name',
+  creator: 'FLO',
+  description: 'A short line about the playlist',
+  tracks: List.filled(10, TrackRow.placeholderTrack),
+);
+
 /// Picks the one- or two-pane layout and renders either data or a skeleton.
 class _PlaylistLayout extends StatefulWidget {
   const _PlaylistLayout({
@@ -298,17 +405,27 @@ class _PlaylistLayout extends StatefulWidget {
     required this.coverImage,
     required Future<void> Function() this.onRefresh,
     required VoidCallback this.onCopyLink,
-  });
+  }) : placeholder = null,
+       coverUrl = null;
 
-  const _PlaylistLayout.skeleton({required this.actions})
-    : vm = null,
-      coverImage = null,
-      onRefresh = null,
-      onCopyLink = null;
+  _PlaylistLayout.skeleton({
+    required FloLink link,
+    required this.actions,
+    this.coverImage,
+    this.coverUrl,
+  }) : vm = null,
+       placeholder = _placeholderPlaylist(link),
+       onRefresh = null,
+       onCopyLink = null;
 
+  /// Null while loading; then [placeholder] fills the layout.
   final PlaylistViewModel? vm;
+  final Playlist? placeholder;
   final List<Widget> actions;
   final ImageProvider? coverImage;
+
+  /// Remembered cover shown by the skeleton; null paints a bone instead.
+  final String? coverUrl;
   final Future<void> Function()? onRefresh;
   final VoidCallback? onCopyLink;
 
@@ -322,8 +439,8 @@ class _PlaylistLayoutState extends State<_PlaylistLayout> {
   final _searchFocus = FocusNode(debugLabel: 'search');
   // Locate the big header title so the app bar title appears exactly when
   // it scrolls under the bar, whatever the text scale.
-  final _headerKey = GlobalKey();
-  final _titleKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _headerKey = GlobalKey();
+  final GlobalKey<State<StatefulWidget>> _titleKey = GlobalKey();
   bool _titleListenerAttached = false;
   bool _showTitle = false;
   // Search keystrokes and the app bar title toggle rebuild this widget;
@@ -450,29 +567,38 @@ class _PlaylistLayoutState extends State<_PlaylistLayout> {
   @override
   Widget build(BuildContext context) {
     final vm = widget.vm;
-    final playlist = vm?.playlist;
+    final skeleton = vm == null;
+    final playlist = vm == null ? widget.placeholder : vm.playlist;
     final tracks = playlist?.tracks ?? const <Track>[];
-    final wide = MediaQuery.sizeOf(context).width >= wideLayoutBreakpoint;
+    final window = MediaQuery.sizeOf(context);
+    final width = window.width;
+    // Material 3 window size classes: two panes from "expanded" (840) up;
+    // "medium" (600-839) keeps one scrolling column but puts the cover
+    // beside the text and gives the rows an album column.
+    final wide = width >= wideLayoutBreakpoint;
+    final medium = !wide && width >= mediumLayoutBreakpoint;
     _syncTitleListener(!wide);
 
-    final width = MediaQuery.sizeOf(context).width;
+    final paneWidth = _headerPaneWidth(width);
     final columns = _columnsCache.measure(
       context,
-      wide: wide,
+      wide: wide || medium,
       tracks: tracks,
       // The wide layout gives the list what the header pane leaves.
-      maxWidth: wide
-          ? math.min(width, _maxContentWidth) - _headerPaneWidth
-          : width,
+      maxWidth: wide ? math.min(width, _maxContentWidth) - paneWidth : width,
     );
     final l10n = context.l10n;
     final theme = Theme.of(context);
 
     final Widget trackSliver;
     if (vm == null) {
-      trackSliver = SliverList.builder(
-        itemCount: 10,
-        itemBuilder: (_, _) => TrackRow.skeleton(columns: columns),
+      trackSliver = Skeletonizer.sliver(
+        effect: skeletonEffect(context),
+        child: SliverList.builder(
+          itemCount: tracks.length,
+          itemBuilder: (_, i) =>
+              TrackRow.skeleton(position: i, columns: columns),
+        ),
       );
     } else if (tracks.isEmpty) {
       trackSliver = SliverFillRemaining(
@@ -485,18 +611,21 @@ class _PlaylistLayoutState extends State<_PlaylistLayout> {
       );
     } else if (vm.visibleTracks.isEmpty) {
       final query = vm.query.trim();
+      // Without a query only the new-only filter can empty the list.
+      final (message, action) = switch ((query.isEmpty, vm.newOnly)) {
+        (true, _) => (l10n.noNewTracksMessage, l10n.showAllTracks),
+        (false, true) => (l10n.noResultsMessage(query), l10n.clearFilters),
+        (false, false) => (l10n.noResultsMessage(query), l10n.clearSearch),
+      };
       trackSliver = SliverFillRemaining(
         hasScrollBody: false,
         child: MessageView(
           icon: Icons.search_off_rounded,
           title: l10n.noResultsTitle,
-          // Without a query only the new-only filter can empty the list.
-          message: query.isEmpty
-              ? l10n.filterNewOnly
-              : l10n.noResultsMessage(query),
+          message: message,
           action: FilledButton.tonal(
             onPressed: _clearFilters,
-            child: Text(l10n.clearSearch),
+            child: Text(action),
           ),
         ),
       );
@@ -515,13 +644,54 @@ class _PlaylistLayoutState extends State<_PlaylistLayout> {
       );
     }
 
-    final toolbar = vm == null || tracks.isEmpty
+    final Widget? toolbar;
+    if (vm == null) {
+      // Out of reach until the data arrives: no focus, no semantics.
+      toolbar = Skeletonizer(
+        effect: skeletonEffect(context),
+        child: ExcludeSemantics(
+          child: ExcludeFocus(
+            child: _ListToolbar(
+              vm: null,
+              controller: _search,
+              focusNode: _searchFocus,
+              onClear: _clearSearch,
+            ),
+          ),
+        ),
+      );
+    } else if (tracks.isEmpty) {
+      toolbar = null;
+    } else {
+      toolbar = _ListToolbar(
+        vm: vm,
+        controller: _search,
+        focusNode: _searchFocus,
+        onClear: _clearSearch,
+      );
+    }
+
+    // Search and sort stay reachable while the list scrolls: the toolbar
+    // and the column labels pin under the app bar. Very short windows
+    // (a phone in landscape) pin the toolbar only, to keep rows visible.
+    final showColumnHeader =
+        columns.wide &&
+        (vm == null || tracks.isNotEmpty) &&
+        (wide || window.height >= 480);
+    final Widget? pinned = toolbar == null && !showColumnHeader
         ? null
-        : _ListToolbar(
-            vm: vm,
-            controller: _search,
-            focusNode: _searchFocus,
-            onClear: _clearSearch,
+        : PinnedHeaderSliver(
+            child: ColoredBox(
+              color: theme.colorScheme.surface,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ?toolbar,
+                  if (showColumnHeader) ColumnHeader(columns: columns),
+                ],
+              ),
+            ),
           );
 
     Widget withRefresh(Widget child) => widget.onRefresh == null
@@ -529,9 +699,17 @@ class _PlaylistLayoutState extends State<_PlaylistLayout> {
         : RefreshIndicator(onRefresh: widget.onRefresh!, child: child);
 
     final header = _Header(
-      playlist: playlist,
+      playlist: playlist!,
       coverImage: widget.coverImage,
+      coverUrl: widget.coverUrl,
       titleKey: _titleKey,
+      placeholder: skeleton,
+      variant: wide
+          ? _HeaderVariant.pane
+          : medium
+          ? _HeaderVariant.inline
+          : _HeaderVariant.stacked,
+      coverSize: _coverSize(context, wide: wide, medium: medium),
     );
 
     if (!wide) {
@@ -543,24 +721,23 @@ class _PlaylistLayoutState extends State<_PlaylistLayout> {
                 pinned: true,
                 // Same color the header gradient starts from, so the bar
                 // and the header read as one surface.
-                backgroundColor: playlist == null
-                    ? null
-                    : Color.alphaBlend(
-                        _headerTint(theme.colorScheme),
-                        theme.colorScheme.surface,
-                      ),
+                backgroundColor: Color.alphaBlend(
+                  _headerTint(theme.colorScheme),
+                  theme.colorScheme.surface,
+                ),
                 title: AnimatedOpacity(
                   opacity: _showTitle ? 1 : 0,
                   duration: Motion.short,
                   curve: Motion.standard,
-                  child: Text(playlist?.name ?? ''),
+                  // The placeholder name is never shown as text.
+                  child: Text(skeleton ? '' : playlist.name),
                 ),
                 actions: widget.actions,
               ),
               SliverToBoxAdapter(
-                child: KeyedSubtree(key: _headerKey, child: header.centered()),
+                child: KeyedSubtree(key: _headerKey, child: header),
               ),
-              if (toolbar != null) SliverToBoxAdapter(child: toolbar),
+              ?pinned,
               trackSliver,
               const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
             ]),
@@ -569,34 +746,37 @@ class _PlaylistLayoutState extends State<_PlaylistLayout> {
       );
     }
 
+    // The app bar shares the content's width, so on very wide windows its
+    // actions sit above the list instead of at the far edge of the screen.
     return _withShortcuts(
       Scaffold(
-        appBar: AppBar(actions: widget.actions),
         body: Align(
           alignment: AlignmentDirectional.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Column(
               children: [
-                SizedBox(
-                  width: _headerPaneWidth,
-                  child: SingleChildScrollView(child: header),
-                ),
+                AppBar(actions: widget.actions),
                 Expanded(
-                  child: withRefresh(
-                    _trackScrollView([
-                      if (toolbar != null) SliverToBoxAdapter(child: toolbar),
-                      if (vm == null || tracks.isNotEmpty)
-                        PinnedHeaderSliver(
-                          child: ColoredBox(
-                            color: theme.colorScheme.surface,
-                            child: ColumnHeader(columns: columns),
-                          ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: paneWidth,
+                        child: SingleChildScrollView(child: header),
+                      ),
+                      Expanded(
+                        child: withRefresh(
+                          _trackScrollView([
+                            ?pinned,
+                            trackSliver,
+                            const SliverPadding(
+                              padding: EdgeInsets.only(bottom: 24),
+                            ),
+                          ]),
                         ),
-                      trackSliver,
-                      const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
-                    ]),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -605,6 +785,28 @@ class _PlaylistLayoutState extends State<_PlaylistLayout> {
         ),
       ),
     );
+  }
+
+  /// Cover edge for the header. Phones get a cover that leaves the first
+  /// rows in view: at most 60% of the width and 30% of the height, and
+  /// smaller under large text, which makes the text below it taller.
+  static double _coverSize(
+    BuildContext context, {
+    required bool wide,
+    required bool medium,
+  }) {
+    final window = MediaQuery.sizeOf(context);
+    if (wide) {
+      // The pane's width less the card's padding and margin.
+      return _headerPaneWidth(window.width) - 56;
+    }
+    final textGrowth = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final shrink = 1 + math.max(0, textGrowth - 1) * 0.5;
+    if (medium) {
+      return (window.height * 0.3 / shrink).clamp(96.0, 200.0);
+    }
+    final base = math.min(window.width * 0.6, window.height * 0.3);
+    return (base / shrink).clamp(120.0, 240.0);
   }
 }
 
@@ -648,14 +850,15 @@ class _ListToolbar extends StatelessWidget {
     required this.onClear,
   });
 
-  final PlaylistViewModel vm;
+  /// Null in the loading skeleton: default state, every control disabled.
+  final PlaylistViewModel? vm;
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onClear;
 
   String _label(AppLocalizations l10n, TrackSort sort) => switch (sort) {
     TrackSort.position =>
-      vm.playlist?.isChart == true
+      vm?.playlist?.isChart == true
           ? l10n.sortChartOrder
           : l10n.sortOriginalOrder,
     TrackSort.title => l10n.sortTitle,
@@ -667,36 +870,44 @@ class _ListToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final vm = this.vm;
+    final ascending = vm?.ascending ?? true;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 8, 8),
       child: Row(
         children: [
-          Expanded(
-            child: TextField(
-              controller: controller,
-              focusNode: focusNode,
-              onChanged: vm.setQuery,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                labelText: l10n.searchLabel,
-                hintText: l10n.searchHint,
-                isDense: true,
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: vm.query.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: l10n.clearSearch,
-                        onPressed: onClear,
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                border: const OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(28)),
+          // Capped so a desktop-wide field doesn't push the sort buttons
+          // far from it; on phones the cap is never reached.
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: TextField(
+                controller: controller,
+                focusNode: focusNode,
+                enabled: vm != null,
+                onChanged: vm?.setQuery,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  labelText: l10n.searchLabel,
+                  hintText: l10n.searchHint,
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: vm == null || vm.query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: l10n.clearSearch,
+                          onPressed: onClear,
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                  border: const OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(28)),
+                  ),
                 ),
               ),
             ),
           ),
           const SizedBox(width: 4),
-          if (vm.hasNewTracks || vm.newOnly)
+          if (vm != null && (vm.hasNewTracks || vm.newOnly))
             IconButton(
               tooltip: l10n.filterNewOnly,
               isSelected: vm.newOnly,
@@ -707,25 +918,26 @@ class _ListToolbar extends StatelessWidget {
           PopupMenuButton<TrackSort>(
             tooltip: l10n.sortTooltip,
             icon: const Icon(Icons.sort_rounded),
-            initialValue: vm.sort,
-            onSelected: vm.setSort,
+            enabled: vm != null,
+            initialValue: vm?.sort,
+            onSelected: vm?.setSort,
             itemBuilder: (_) => [
               for (final sort in TrackSort.values)
                 CheckedPopupMenuItem(
                   value: sort,
-                  checked: sort == vm.sort,
+                  checked: sort == vm?.sort,
                   child: Text(_label(l10n, sort)),
                 ),
             ],
           ),
           IconButton(
             // Tooltip names the action the tap performs, not the current state.
-            tooltip: vm.ascending
+            tooltip: ascending
                 ? l10n.sortSwitchToDescending
                 : l10n.sortSwitchToAscending,
-            onPressed: () => vm.setAscending(!vm.ascending),
+            onPressed: vm == null ? null : () => vm.setAscending(!ascending),
             icon: Icon(
-              vm.ascending
+              ascending
                   ? Icons.arrow_upward_rounded
                   : Icons.arrow_downward_rounded,
             ),
@@ -736,25 +948,72 @@ class _ListToolbar extends StatelessWidget {
   }
 }
 
+enum _HeaderVariant {
+  /// Compact windows: cover above centered text, edge to edge.
+  stacked,
+
+  /// Medium windows and phones in landscape: cover beside the text.
+  inline,
+
+  /// Two-pane layout: a tinted card in the side pane.
+  pane,
+}
+
 class _Header extends StatelessWidget {
   const _Header({
     required this.playlist,
     required this.coverImage,
+    required this.variant,
+    required this.coverSize,
+    this.coverUrl,
     this.titleKey,
-    this.isCentered = false,
+    this.placeholder = false,
   });
 
-  final Playlist? playlist;
+  final Playlist playlist;
   final ImageProvider? coverImage;
-  final Key? titleKey;
-  final bool isCentered;
+  final _HeaderVariant variant;
+  final double coverSize;
 
-  _Header centered() => _Header(
-    playlist: playlist,
-    coverImage: coverImage,
-    titleKey: titleKey,
-    isCentered: true,
-  );
+  /// Cover remembered from history, used by the [placeholder] header.
+  final String? coverUrl;
+  final Key? titleKey;
+
+  /// [playlist] is stand-in data: paint the header as skeleton bones and
+  /// keep it from screen readers. The cover is the remembered one when
+  /// there is one ([coverUrl]), else a bone.
+  final bool placeholder;
+
+  Widget _cover(BuildContext context) {
+    final p = playlist;
+    Widget hero(Widget cover) => HeroMode(
+      // Reduced motion: no flight, the cover just appears with the page.
+      enabled: !reduceMotion(context),
+      child: Hero(tag: playlistCoverHeroTag(p.link), child: cover),
+    );
+    if (placeholder) {
+      if (coverUrl == null) {
+        // One shimmering block in the cover's shape; nothing downloaded.
+        return Skeleton.leaf(
+          child: Cover(url: null, size: coverSize, radius: 16),
+        );
+      }
+      return Skeleton.keep(
+        child: hero(
+          Cover(url: coverUrl, image: coverImage, size: coverSize, radius: 16),
+        ),
+      );
+    }
+    return hero(
+      Cover(
+        url: p.coverUrl,
+        image: coverImage,
+        size: coverSize,
+        radius: 16,
+        semanticLabel: context.l10n.coverOf(p.name),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -762,128 +1021,133 @@ class _Header extends StatelessWidget {
     final scheme = theme.colorScheme;
     final l10n = context.l10n;
     final p = playlist;
-    final coverSize = isCentered
-        ? (MediaQuery.sizeOf(context).width * 0.6).clamp(160.0, 240.0)
-        : 296.0;
-    final align = isCentered ? TextAlign.center : TextAlign.start;
-    final cross = isCentered
+    final centered = variant == _HeaderVariant.stacked;
+    final align = centered ? TextAlign.center : TextAlign.start;
+    final cross = centered
         ? CrossAxisAlignment.center
         : CrossAxisAlignment.start;
 
-    final List<Widget> children;
-    if (p == null) {
-      children = [
-        SkeletonBox(width: coverSize, height: coverSize, radius: 16),
-        const SizedBox(height: 24),
-        const SkeletonBox(width: 220, height: 28),
-        const SizedBox(height: 12),
-        const SkeletonBox(width: 120, height: 16),
-        const SizedBox(height: 12),
-        const SkeletonBox(width: 260, height: 14),
-      ];
-    } else {
-      final description = l10n.descriptionOf(p);
-      final total = p.totalDuration;
-      children = [
-        DecoratedBox(
-          // A soft glow in the cover's own color over a small neutral
-          // shadow. Static: nothing here animates the blur.
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: scheme.primary.withValues(alpha: 0.3),
-                blurRadius: 32,
-                spreadRadius: -4,
-                offset: const Offset(0, 14),
-              ),
-              BoxShadow(
-                color: scheme.shadow.withValues(alpha: 0.2),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
+    final description = l10n.descriptionOf(p);
+    final total = p.totalDuration;
+    final cover = DecoratedBox(
+      // A soft glow in the cover's own color over a small neutral
+      // shadow. Static: nothing here animates the blur.
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: scheme.primary.withValues(alpha: 0.3),
+            blurRadius: 32,
+            spreadRadius: -4,
+            offset: const Offset(0, 14),
           ),
-          // Reduced motion: no flight, the cover just appears with the page.
-          child: HeroMode(
-            enabled: !reduceMotion(context),
-            child: Hero(
-              tag: playlistCoverHeroTag(p.link),
-              child: Cover(
-                url: p.coverUrl,
-                image: coverImage,
-                size: coverSize,
-                radius: 16,
-                semanticLabel: l10n.coverOf(p.name),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 24),
-        Semantics(
-          header: true,
-          child: Text(
-            p.name,
-            key: titleKey,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-            textAlign: align,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          l10n.subtitleOf(p),
-          style: theme.textTheme.titleSmall?.copyWith(color: scheme.primary),
-          textAlign: align,
-        ),
-        if (description.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Text(
-            description,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-            textAlign: align,
+          BoxShadow(
+            color: scheme.shadow.withValues(alpha: 0.2),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
           ),
         ],
-        const SizedBox(height: 6),
+      ),
+      child: _cover(context),
+    );
+    final text = <Widget>[
+      Semantics(
+        header: true,
+        child: Text(
+          keepKoreanWords(p.name),
+          key: titleKey,
+          semanticsLabel: p.name,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+          textAlign: align,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        l10n.subtitleOf(p),
+        style: theme.textTheme.titleSmall?.copyWith(color: scheme.primary),
+        textAlign: align,
+      ),
+      if (description.isNotEmpty) ...[
+        const SizedBox(height: 10),
         Text(
-          [
-            l10n.trackCount(p.tracks.length),
-            if (total > Duration.zero) l10n.totalDuration(total),
-          ].join(' · '),
-          style: theme.textTheme.bodySmall?.copyWith(
+          keepKoreanWords(description),
+          semanticsLabel: description,
+          style: theme.textTheme.bodyMedium?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
           textAlign: align,
+          // Long FLO descriptions would push the list off a phone screen.
+          maxLines: variant == _HeaderVariant.pane ? null : 3,
+          overflow: variant == _HeaderVariant.pane
+              ? null
+              : TextOverflow.ellipsis,
         ),
-      ];
-    }
+      ],
+      const SizedBox(height: 6),
+      Text(
+        [
+          l10n.trackCount(p.tracks.length),
+          if (total > Duration.zero) l10n.totalDuration(total),
+        ].join(' · '),
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
+        textAlign: align,
+      ),
+    ];
 
-    final content = Padding(
-      padding: isCentered
-          ? const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 24)
-          : const EdgeInsetsDirectional.fromSTEB(20, 16, 24, 32),
-      child: Column(crossAxisAlignment: cross, children: children),
+    final Widget content = switch (variant) {
+      _HeaderVariant.stacked => Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 24),
+        child: Column(
+          crossAxisAlignment: cross,
+          children: [cover, const SizedBox(height: 24), ...text],
+        ),
+      ),
+      _HeaderVariant.inline => Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 24),
+        child: Row(
+          children: [
+            cover,
+            const SizedBox(width: 24),
+            Expanded(
+              child: Column(crossAxisAlignment: cross, children: text),
+            ),
+          ],
+        ),
+      ),
+      _HeaderVariant.pane => Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 24, 32),
+        child: Column(
+          crossAxisAlignment: cross,
+          children: [cover, const SizedBox(height: 24), ...text],
+        ),
+      ),
+    };
+    final pane = variant == _HeaderVariant.pane;
+    final tinted = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: _headerGradient(scheme),
+        // The wide pane is a card; the phone header runs edge to edge
+        // and continues the tinted app bar.
+        borderRadius: pane ? BorderRadius.circular(28) : null,
+      ),
+      child: content,
     );
-    final Decoration? backdrop = p == null
-        ? null
-        : BoxDecoration(
-            gradient: _headerGradient(scheme),
-            // The wide pane is a card; the phone header runs edge to edge
-            // and continues the tinted app bar.
-            borderRadius: isCentered ? null : BorderRadius.circular(28),
-          );
-    final tinted = backdrop == null
-        ? content
-        : DecoratedBox(decoration: backdrop, child: content);
-    if (isCentered) return tinted;
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 0, 12),
-      child: tinted,
+    final header = pane
+        ? Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 0, 12),
+            child: tinted,
+          )
+        : tinted;
+    if (!placeholder) return header;
+    return Skeletonizer(
+      effect: skeletonEffect(context),
+      child: ExcludeSemantics(child: header),
     );
   }
 }

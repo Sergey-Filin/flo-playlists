@@ -1,17 +1,17 @@
+import 'package:flo_playlists/data/models.dart';
+import 'package:flo_playlists/ui/common.dart';
+import 'package:flo_playlists/ui/strings.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-import '../data/models.dart';
-import 'common.dart';
-import 'strings.dart';
 
 /// FLO web page of a track, the same address FLO's own site links to.
 Uri floTrackUrl(Track track) =>
     Uri.parse('https://www.music-flo.com/detail/track/${track.id}/details');
 
 /// Shows title, artist, album and duration of [track] in a modal bottom
-/// sheet, with "Open track in FLO" and "Copy title" actions.
+/// sheet (a dialog in expanded windows), with "Open track in FLO" and
+/// "Copy title" actions.
 ///
 /// [position] is the 1-based row number; charts ([isChart]) show it as a
 /// rank together with the rank change.
@@ -21,6 +21,28 @@ Future<void> showTrackDetails(
   bool isChart = false,
   int? position,
 }) {
+  // A bottom sheet on a desktop window opens far from the row that was
+  // clicked and leaves most of its width empty; expanded windows (840 and
+  // up) get a dialog of the same content instead.
+  if (MediaQuery.sizeOf(context).width >= wideLayoutBreakpoint) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => Dialog(
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 24),
+            child: TrackDetailsSheet(
+              track: track,
+              isChart: isChart,
+              position: position,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -55,7 +77,7 @@ class TrackDetailsSheet extends StatelessWidget {
         floTrackUrl(track),
         mode: LaunchMode.externalApplication,
       );
-    } catch (_) {
+    } on Object {
       opened = false;
     }
     if (!opened) _snack(messenger, l10n.openInFloFailed);
@@ -65,8 +87,14 @@ class TrackDetailsSheet extends StatelessWidget {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
     Navigator.of(context).pop();
-    await Clipboard.setData(ClipboardData(text: track.title));
-    _snack(messenger, l10n.titleCopied);
+    String message;
+    try {
+      await Clipboard.setData(ClipboardData(text: track.title));
+      message = l10n.titleCopied;
+    } on Object {
+      message = l10n.clipboardCopyFailed;
+    }
+    _snack(messenger, message);
   }
 
   static void _snack(ScaffoldMessengerState? messenger, String text) {
@@ -109,9 +137,10 @@ class TrackDetailsSheet extends StatelessWidget {
     final positionText = position == null
         ? null
         : [
-            isChart
-                ? l10n.chartPosition(position!)
-                : l10n.trackPosition(position!),
+            if (isChart)
+              l10n.chartPosition(position!)
+            else
+              l10n.trackPosition(position!),
             if (isChart) ?l10n.rankSemantics(track.rank),
           ].join(', ');
 

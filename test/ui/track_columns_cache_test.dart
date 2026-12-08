@@ -127,7 +127,6 @@ void main() {
         repository: FakeRepository(
           handler: (link, _) async => samplePlaylist(link: link, tracks: long),
         ),
-        size: const Size(400, 900),
         defaultRoute: '/detail/chart/3550',
       );
       final count = TrackColumns.debugMeasureCount;

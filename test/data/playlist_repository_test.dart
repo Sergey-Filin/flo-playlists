@@ -28,7 +28,7 @@ class FakeApi extends FloApi {
     calls++;
     if (queue.isNotEmpty) return queue.removeAt(0).future;
     if (failWith != null) return Future.error(failWith!);
-    return Future.value(playlist(link, 'v$calls'));
+    return Future.syncValue(playlist(link, 'v$calls'));
   }
 
   @override
@@ -49,11 +49,7 @@ void main() {
   setUp(() {
     api = FakeApi();
     now = DateTime(2026, 12, 8, 12);
-    repo = PlaylistRepository(
-      api,
-      ttl: const Duration(minutes: 10),
-      clock: () => now,
-    );
+    repo = PlaylistRepository(api, clock: () => now);
   });
 
   group('TTL', () {
@@ -211,6 +207,50 @@ void main() {
       api.failWith = const FloException(FloErrorKind.network);
       await expectLater(repo.load(chart), throwsA(isA<FloException>()));
       expect(repo.peek(chart)!.name, 'v1');
+    });
+  });
+
+  group('LRU cap', () {
+    FloLink link(int i) => FloLink(FloLinkKind.chart, '$i');
+
+    test('defaults to 30 entries', () {
+      expect(PlaylistRepository(api).maxEntries, 30);
+    });
+
+    test('drops the least recently used link past maxEntries', () async {
+      final small = PlaylistRepository(api, maxEntries: 3, clock: () => now);
+      for (var i = 1; i <= 3; i++) {
+        await small.load(link(i));
+      }
+      // A cache hit makes 1 the most recent, so 2 is the oldest now.
+      await small.load(link(1));
+      expect(api.calls, 3);
+      await small.load(link(4));
+
+      expect(small.peek(link(2)), isNull);
+      for (final i in [1, 3, 4]) {
+        expect(small.peek(link(i)), isNotNull, reason: '$i');
+      }
+    });
+
+    test('peek also counts as a use', () async {
+      final small = PlaylistRepository(api, maxEntries: 2, clock: () => now);
+      await small.load(link(1));
+      await small.load(link(2));
+      small.peek(link(1));
+      await small.load(link(3));
+      expect(small.peek(link(2)), isNull);
+      expect(small.peek(link(1)), isNotNull);
+    });
+
+    test('a refetch of a cached link does not grow the cache', () async {
+      final small = PlaylistRepository(api, maxEntries: 2, clock: () => now);
+      await small.load(link(1));
+      await small.load(link(2));
+      await small.load(link(2), forceRefresh: true);
+      await small.load(link(1), forceRefresh: true);
+      expect(small.peek(link(1))!.name, 'v4');
+      expect(small.peek(link(2))!.name, 'v3');
     });
   });
 

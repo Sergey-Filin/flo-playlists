@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart' show immutable;
+
 /// Kind of FLO resource a link points to.
 enum FloLinkKind { chart, channel }
 
 /// A parsed FLO playlist link, e.g. https://www.music-flo.com/detail/chart/3550.
+@immutable
 class FloLink {
   const FloLink(this.kind, this.id);
 
@@ -28,18 +31,29 @@ class FloLink {
 
   static final _digits = RegExp(r'^\d+$');
 
-  // Candidate FLO URLs inside free text. The lookbehind keeps the match from
-  // starting in the middle of another host (evilmusic-flo.com) or inside a
-  // URL with a different scheme (ftp://music-flo.com). The tail is limited to
-  // URL characters, so text glued to the link (Korean, quotes, brackets)
-  // is cut off.
+  // Candidate FLO URLs inside free text. With an explicit http(s) scheme
+  // a letter, digit or URL path/query delimiter may not come right before
+  // it, so "FLO:https://..." and "차트:https://..." still match while
+  // "xhttps://..." and a link nested in another URL
+  // ("https://evil.com/?u=https://music-flo.com/...") do not. A link
+  // without a scheme has a stricter lookbehind that keeps the match from
+  // starting in the middle of another host (evilmusic-flo.com), inside a
+  // URL with a different scheme (ftp://music-flo.com) or inside another
+  // URL's path or query. The tail is limited to URL characters, so text
+  // glued to the link (Korean, quotes, brackets) is cut off. Other
+  // delimiters (",", ";", "!" etc.) are allowed right before a match, so
+  // [extract] also rejects a match whose word already has a "/", "?" or "#"
+  // before it: that word is another URL with the link nested in it.
   static final _candidate = RegExp(
-    r"(?<![A-Za-z0-9.\-/:@])(?:https?://)?(?:[A-Za-z0-9-]+\.)*music-flo\.com"
-    r"[A-Za-z0-9\-._~:/?#@!$&*+,;=%]*",
+    r'(?:(?<![A-Za-z0-9/=?&#%])https?://|(?<![A-Za-z0-9.\-/:@=?&#%]))'
+    r'(?:[A-Za-z0-9-]+\.)*music-flo\.com'
+    r'[A-Za-z0-9\-._~:/?#@!$&*+,;=%]*',
     caseSensitive: false,
   );
 
   static final _trailingPunctuation = RegExp(r'[.,!?;:]+$');
+
+  static final _urlPartBefore = RegExp(r'[/?#][^\s]*$');
 
   /// Parses a single URL. Returns null unless it is a supported FLO
   /// playlist link.
@@ -71,6 +85,7 @@ class FloLink {
   /// Falls back to [tryParse] on the whole trimmed text.
   static FloLink? extract(String text) {
     for (final m in _candidate.allMatches(text)) {
+      if (_urlPartBefore.hasMatch(text.substring(0, m.start))) continue;
       final candidate = m.group(0)!.replaceFirst(_trailingPunctuation, '');
       final link = tryParse(candidate);
       if (link != null) return link;

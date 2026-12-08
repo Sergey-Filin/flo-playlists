@@ -2,7 +2,8 @@ import 'package:flo_playlists/ui/motion.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Pumps a probe, under [data] when given, and returns what [reduceMotion] reads.
+/// Pumps a probe, under [data] when given, and returns what [reduceMotion]
+/// reads.
 Future<bool> _read(WidgetTester tester, {MediaQueryData? data}) async {
   late bool result;
   final Widget probe = Builder(
@@ -42,26 +43,24 @@ void main() {
     });
 
     testWidgets('follows the real platform flags', (tester) async {
-      final features = tester.platformDispatcher;
-      features.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
-        reduceMotion: true,
-      );
+      final features = tester.platformDispatcher
+        ..accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+          reduceMotion: true,
+        );
       addTearDown(features.clearAccessibilityFeaturesTestValue);
       expect(await _read(tester), isTrue);
     });
   });
 
   group('Motion tokens', () {
-    test('durations grow short < medium < long, around 150/250/400 ms', () {
+    test('durations grow short < medium, around 150/250 ms', () {
       expect(Motion.short, const Duration(milliseconds: 150));
       expect(Motion.medium, const Duration(milliseconds: 250));
-      expect(Motion.long, const Duration(milliseconds: 400));
     });
 
     test('every exit is faster than its enter', () {
       expect(Motion.shortExit, lessThan(Motion.short));
       expect(Motion.mediumExit, lessThan(Motion.medium));
-      expect(Motion.longExit, lessThan(Motion.long));
       expect(Motion.shortExit, greaterThan(Duration.zero));
     });
 
@@ -78,7 +77,10 @@ void main() {
       expect(Motion.staggerDelay(2), Motion.staggerStep * 2);
       expect(Motion.staggerDelay(1000), Motion.staggerCap);
       expect(Motion.staggerCap, greaterThan(Motion.staggerStep));
-      expect(Motion.staggerCap, lessThanOrEqualTo(Motion.long));
+      expect(
+        Motion.staggerCap,
+        lessThanOrEqualTo(const Duration(milliseconds: 400)),
+      );
     });
   });
 }

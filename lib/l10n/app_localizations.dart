@@ -137,6 +137,18 @@ abstract class AppLocalizations {
   /// **'Paste'**
   String get pasteTooltip;
 
+  /// Tooltip of the globe button on the home screen that opens the interface language menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get languageTooltip;
+
+  /// Language menu item that follows the device language.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get languageSystem;
+
   /// No description provided for @showTracks.
   ///
   /// In en, this message translates to:
@@ -184,6 +196,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clipboard is empty'**
   String get clipboardEmpty;
+
+  /// No description provided for @clipboardPasteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the clipboard'**
+  String get clipboardPasteFailed;
+
+  /// No description provided for @clipboardCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy to the clipboard'**
+  String get clipboardCopyFailed;
 
   /// No description provided for @sharedTextHasNoLink.
   ///
@@ -449,18 +473,6 @@ abstract class AppLocalizations {
   /// **'Duration'**
   String get sortDuration;
 
-  /// No description provided for @sortAscending.
-  ///
-  /// In en, this message translates to:
-  /// **'Ascending'**
-  String get sortAscending;
-
-  /// No description provided for @sortDescending.
-  ///
-  /// In en, this message translates to:
-  /// **'Descending'**
-  String get sortDescending;
-
   /// No description provided for @rankNew.
   ///
   /// In en, this message translates to:
@@ -694,6 +706,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New entries only'**
   String get filterNewOnly;
+
+  /// No description provided for @moreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get moreActions;
+
+  /// No description provided for @noNewTracksMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'No new entries in this list right now.'**
+  String get noNewTracksMessage;
+
+  /// No description provided for @showAllTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all tracks'**
+  String get showAllTracks;
+
+  /// No description provided for @clearFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search and filter'**
+  String get clearFilters;
+
+  /// No description provided for @historyCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'History cleared'**
+  String get historyCleared;
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// Snack bar after Save as CSV on Linux, where files cannot be shared and the CSV text goes to the clipboard instead.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV copied to clipboard'**
+  String get exportCsvCopied;
 }
 
 class _AppLocalizationsDelegate

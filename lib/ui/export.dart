@@ -1,15 +1,14 @@
 import 'dart:convert';
 
+import 'package:flo_playlists/data/models.dart';
+import 'package:flo_playlists/l10n/app_localizations.dart';
+import 'package:flo_playlists/ui/common.dart';
+import 'package:flo_playlists/ui/playlist_view_model.dart';
+import 'package:flo_playlists/ui/strings.dart';
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
-
-import '../data/models.dart';
-import '../l10n/app_localizations.dart';
-import 'common.dart';
-import 'playlist_view_model.dart';
-import 'strings.dart';
 
 /// Export formats for a track list. Every format numbers tracks by their
 /// place in the original list ([PositionedTrack.position] + 1), so a
@@ -61,8 +60,13 @@ class PlaylistExport {
   /// See [csvBytes] for the file encoding.
   static String csv(List<PositionedTrack> tracks, AppLocalizations l10n) {
     final rows = <List<String>>[
-      ['#', l10n.sortTitle, l10n.trackArtist, l10n.trackAlbum,
-        l10n.trackDuration],
+      [
+        '#',
+        l10n.sortTitle,
+        l10n.trackArtist,
+        l10n.trackAlbum,
+        l10n.trackDuration,
+      ],
       for (final t in tracks)
         [
           '${t.position + 1}',
@@ -78,7 +82,7 @@ class PlaylistExport {
   /// UTF-8 with a byte order mark: without it Excel opens the file in the
   /// system code page and Korean titles turn into garbage.
   static Uint8List csvBytes(String csv) =>
-      Uint8List.fromList(utf8.encode('﻿$csv'));
+      Uint8List.fromList(utf8.encode('\uFEFF$csv'));
 
   /// Quotes a field that holds a quote, comma or line break, doubling the
   /// quotes inside. A field starting with =, +, - or @ (or a tab or CR)
@@ -93,15 +97,18 @@ class PlaylistExport {
     return v;
   }
 
-  /// Playlist name without characters that file systems reject, or
-  /// "flo-chart-3550" when nothing is left.
+  /// Playlist name without characters that file systems reject, at most 80
+  /// code points, or "flo-chart-3550" when nothing is left.
   static String fileName(Playlist playlist) {
     var name = playlist.name
         .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F\x7F]'), '_')
         .trim();
     // Hidden files on Unix, trailing dots are dropped on Windows.
     name = name.replaceAll(RegExp(r'^\.+|\.+$'), '').trim();
-    if (name.length > 80) name = name.substring(0, 80).trim();
+    // Cut by code points, so an emoji's surrogate pair is never split.
+    if (name.runes.length > 80) {
+      name = String.fromCharCodes(name.runes.take(80)).trim();
+    }
     if (name.isEmpty) {
       name = 'flo-${playlist.link.kind.name}-${playlist.link.id}';
     }
@@ -118,10 +125,7 @@ class PlaylistExport {
   // a cell on one line.
   static String _md(String s) => s
       .replaceAll(RegExp(r'[\r\n]+'), ' ')
-      .replaceAllMapped(
-        RegExp(r'[\\`*_{}\[\]<>()#+!|~]'),
-        (m) => '\\${m[0]}',
-      );
+      .replaceAllMapped(RegExp(r'[\\`*_{}\[\]<>()#+!|~]'), (m) => '\\${m[0]}');
 }
 
 enum ExportAction { copyText, copyMarkdown, csv, share }
@@ -131,7 +135,8 @@ typedef ShareCallback = Future<ShareResult> Function(ShareParams params);
 
 /// App bar menu that exports [tracks] of [playlist]: copy as text or
 /// Markdown, save as CSV (share sheet on mobile and desktop, a download on
-/// web browsers without file sharing) or share as text.
+/// web browsers without file sharing, the clipboard on Linux) or share as
+/// text.
 class ExportMenuButton extends StatelessWidget {
   const ExportMenuButton({
     super.key,
@@ -209,10 +214,14 @@ class ExportMenuButton extends StatelessWidget {
           );
           message = l10n.exportCopied;
         case ExportAction.csv:
+          final csv = PlaylistExport.csv(tracks, l10n);
+          if (!canShareFiles) {
+            await Clipboard.setData(ClipboardData(text: csv));
+            message = l10n.exportCsvCopied;
+            break;
+          }
           final name = PlaylistExport.fileName(playlist);
-          final bytes = PlaylistExport.csvBytes(
-            PlaylistExport.csv(tracks, l10n),
-          );
+          final bytes = PlaylistExport.csvBytes(csv);
           final result = await shareFn(
             ShareParams(
               files: [XFile.fromData(bytes, mimeType: 'text/csv', name: name)],
@@ -234,11 +243,18 @@ class ExportMenuButton extends StatelessWidget {
             ),
           );
       }
-    } catch (_) {
+    } on Object {
       message = l10n.exportFailed;
     }
     if (message != null && context.mounted) showSnack(context, message);
   }
+
+  /// False on Linux desktop, where share_plus throws UnimplementedError
+  /// for files, so Save as CSV copies the CSV text to the clipboard there.
+  /// Web builds share or download files on any OS.
+  @visibleForTesting
+  static bool get canShareFiles =>
+      kIsWeb || defaultTargetPlatform != TargetPlatform.linux;
 
   // iPad and macOS anchor the share popover to this rectangle.
   static Rect? _origin(BuildContext context) {

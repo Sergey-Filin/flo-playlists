@@ -19,8 +19,8 @@ Playlist _playlist(FloLink link, String name, {String? cover}) =>
 class _Api extends FloApi {
   _Api() : super(client: MockClient((_) async => http.Response('', 500)));
 
-  Object? error;
-  var fetches = 0;
+  Exception? error;
+  int fetches = 0;
 
   @override
   Future<Playlist> fetch(FloLink link) async {
@@ -31,6 +31,27 @@ class _Api extends FloApi {
 
   @override
   void close() {}
+}
+
+/// Memory backend whose reads of [failing] keys throw, as a broken
+/// platform channel would. Records the keys it writes.
+class _FailingReadBackend extends MemoryHistoryBackend {
+  _FailingReadBackend(super.values, {required this.failing});
+
+  final Set<String> failing;
+  final writes = <String>[];
+
+  @override
+  Future<String?> read(String key) async {
+    if (failing.contains(key)) throw Exception('read failed');
+    return await super.read(key);
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    writes.add(key);
+    await super.write(key, value);
+  }
 }
 
 /// Backend whose writes always fail.
@@ -148,6 +169,44 @@ void main() {
     expect(s.favorites, isEmpty);
   });
 
+  test('a key whose read failed is never overwritten', () async {
+    final backend = _FailingReadBackend(
+      {
+        HistoryStore.historyKey: jsonEncode([
+          {'kind': 'chart', 'id': '1', 'name': 'old', 'at': 1},
+        ]),
+        HistoryStore.favoritesKey: jsonEncode([
+          {'kind': 'chart', 'id': '2', 'name': 'old fav', 'at': 1},
+        ]),
+      },
+      failing: {HistoryStore.historyKey},
+    );
+    final s = store(backend);
+    await s.record(_playlist(_chart, 'Ballads'));
+    await s.toggleFavorite(s.history.single);
+
+    // Kept in memory for the session.
+    expect(s.history.single.link, _chart);
+    expect(s.favorites.map((e) => e.name), ['Ballads', 'old fav']);
+    // The unreadable history stays as it was; favorites were read fine
+    // and are saved as usual.
+    expect(backend.writes, [HistoryStore.favoritesKey]);
+    expect(backend.values[HistoryStore.historyKey], contains('"name":"old"'));
+  });
+
+  test('a date out of range drops one entry, not the list', () async {
+    final s = store(
+      MemoryHistoryBackend({
+        HistoryStore.historyKey: jsonEncode([
+          {'kind': 'chart', 'id': '1', 'name': 'bad', 'at': 9000000000000000},
+          {'kind': 'chart', 'id': '3550', 'name': 'Ballads', 'at': 1},
+        ]),
+      }),
+    );
+    await s.load();
+    expect(s.history.single.name, 'Ballads');
+  });
+
   test('storage errors do not break the in-memory lists', () async {
     final s = store(_BrokenBackend());
     await s.record(_playlist(_chart, 'Ballads'));
@@ -170,30 +229,27 @@ void main() {
   });
 
   group('PlaylistRepository', () {
-    test('records network and cached loads, not failures', () async {
+    // Recording an open is the playlist screen's job, see
+    // playlist_view_model_test.dart. The repository only carries the store.
+    test('carries the store but never records loads', () async {
       final api = _Api();
       final s = store(MemoryHistoryBackend());
       final repo = PlaylistRepository(api, history: s, clock: () => now);
+      expect(identical(repo.history, s), isTrue);
 
       await repo.load(_chart);
-      await pumpEventQueue();
-      expect(s.history.single.name, 'name 3550');
-
       await repo.load(_channel);
-      await pumpEventQueue();
-      // Cache hit: no fetch, but the chart moves back to the top.
+      // Cache hit and forced refresh.
       await repo.load(_chart);
-      await pumpEventQueue();
-      expect(api.fetches, 2);
-      expect(s.history.map((e) => e.link), [_chart, _channel]);
-
+      await repo.load(_chart, forceRefresh: true);
       api.error = Exception('offline');
       await expectLater(
         repo.load(const FloLink(FloLinkKind.chart, '1')),
         throwsException,
       );
       await pumpEventQueue();
-      expect(s.history, hasLength(2));
+      expect(api.fetches, 4);
+      expect(s.history, isEmpty);
     });
 
     test('works without a history store', () async {

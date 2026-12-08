@@ -3,7 +3,7 @@
     "short_name": "FLO Playlists",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#FFFFFF",
+    "background_color": "#fcf8ff",
     "theme_color": "#3F3FFF",
     "description": "View FLO (music-flo.com) charts and playlists: tracks, artists, albums, durations.",
     "prefer_related_applications": false,

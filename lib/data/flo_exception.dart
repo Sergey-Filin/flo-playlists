@@ -10,8 +10,6 @@ class FloException implements Exception {
   /// Diagnostic detail for logs, never shown to the user.
   final String? detail;
 
-  bool get notFound => kind == FloErrorKind.notFound;
-
   @override
   String toString() =>
       'FloException(${kind.name}${detail == null ? '' : ': $detail'})';

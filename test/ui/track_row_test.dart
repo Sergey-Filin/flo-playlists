@@ -5,13 +5,7 @@ import 'package:flo_playlists/ui/track_list.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _track = Track(
-  id: 1,
-  title: 'T',
-  artist: 'PLAVE',
-  album: '',
-  duration: null,
-);
+const _track = Track(id: 1, title: 'T', artist: 'PLAVE', album: '');
 
 const _noArtist = Track(id: 2, title: 'T', artist: '', album: '');
 const _blankArtist = Track(id: 3, title: 'T', artist: '  ', album: '');

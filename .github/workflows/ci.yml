@@ -4,8 +4,11 @@ name: CI
 # and each action's README: actions/checkout v7.0.1, subosito/flutter-action
 # v2.23.0, actions/upload-artifact v7.0.2.
 
+# push only on main: a feature branch with an open PR is tested once, by
+# pull_request. Branches without a PR are not tested until a PR is opened.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -56,6 +59,9 @@ jobs:
     timeout-minutes: 20
     # Goldens depend on font rendering. Reference images must come from this
     # runner (see regenerate-goldens); until then a mismatch must not fail CI.
+    # TODO: regenerate goldens on ubuntu (run this workflow via
+    # workflow_dispatch, commit the goldens-ubuntu artifact into test/goldens),
+    # then remove continue-on-error.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7

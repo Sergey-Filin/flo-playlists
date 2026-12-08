@@ -1,4 +1,5 @@
-import 'flo_link.dart';
+import 'package:flo_playlists/data/flo_link.dart';
+import 'package:flutter/foundation.dart' show immutable;
 
 /// Direction of a chart position change, as FLO's web client shows it.
 enum RankTrend { up, down, same, isNew, rising }
@@ -8,6 +9,7 @@ enum RankTrend { up, down, same, isNew, rising }
 /// Mirrors FLO's web bundle: newYn == "Y" is NEW, soaringYn == "Y" is
 /// rising, otherwise the sign of rankBadge gives up/down and its absolute
 /// value the number of places.
+@immutable
 class RankChange {
   const RankChange(this.trend, [this.places = 0]);
 
@@ -108,6 +110,8 @@ class Playlist {
   );
 }
 
+final _playTimeDigits = RegExp(r'^\d+$');
+
 /// Parses FLO play time strings like "03:00" or "1:02:03".
 ///
 /// Returns null for negative parts, or for minutes/seconds above 59
@@ -119,9 +123,10 @@ Duration? parsePlayTime(Object? raw) {
   var seconds = 0;
   for (var i = 0; i < parts.length; i++) {
     final p = parts[i];
-    if (!RegExp(r'^\d+$').hasMatch(p)) return null;
-    final v = int.parse(p);
-    if (i > 0 && v > 59) return null;
+    if (!_playTimeDigits.hasMatch(p)) return null;
+    // Null on overflow: one bad track must not fail the whole playlist.
+    final v = int.tryParse(p);
+    if (v == null || (i > 0 && v > 59)) return null;
     seconds = seconds * 60 + v;
   }
   return Duration(seconds: seconds);

@@ -6,10 +6,12 @@ import 'package:flo_playlists/data/chart_menu.dart';
 import 'package:flo_playlists/data/flo_api.dart';
 import 'package:flo_playlists/data/flo_link.dart';
 import 'package:flo_playlists/data/history_store.dart';
+import 'package:flo_playlists/data/language_settings.dart';
 import 'package:flo_playlists/data/models.dart';
 import 'package:flo_playlists/data/playlist_repository.dart';
 import 'package:flo_playlists/main.dart';
 import 'package:flo_playlists/platform/incoming_links.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -52,7 +54,7 @@ class FakeChartMenuSource implements ChartMenuSource {
     : handler = handler ?? (() async => sampleCharts);
 
   Future<List<ChartMenuItem>> Function() handler;
-  var calls = 0;
+  int calls = 0;
 
   @override
   Future<List<ChartMenuItem>> fetchChartMenu() {
@@ -148,6 +150,7 @@ Future<void> pumpApp(
   IncomingLinks? incomingLinks,
   ChartMenuSource? chartMenu,
   HistoryStore? history,
+  LanguageSettings? language,
   double textScale = 1,
 }) async {
   tester.view.physicalSize = size;
@@ -162,6 +165,7 @@ Future<void> pumpApp(
       repository: repository,
       chartMenu: chartMenu,
       history: history,
+      language: language,
       incomingLinks: incomingLinks,
       locale: locale,
     ),
@@ -197,3 +201,20 @@ PlaylistRepository fixtureRepository({HistoryStore? history}) =>
         }),
       ),
     );
+
+/// Makes every Clipboard.getData and Clipboard.setData call fail with a
+/// PlatformException, as browsers do when clipboard access is denied.
+void failClipboard(WidgetTester tester) {
+  final messenger = tester.binding.defaultBinaryMessenger
+    ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      // Clipboard.hasStrings stays quiet: text fields poll it on focus.
+      if (call.method == 'Clipboard.getData' ||
+          call.method == 'Clipboard.setData') {
+        throw PlatformException(code: 'denied', message: 'clipboard denied');
+      }
+      return null;
+    });
+  addTearDown(
+    () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+}

@@ -7,9 +7,12 @@ import 'package:flo_playlists/ui/common.dart';
 import 'package:flo_playlists/ui/hero_tags.dart';
 import 'package:flo_playlists/ui/motion.dart';
 import 'package:flo_playlists/ui/playlist_view_model.dart';
+import 'package:flo_playlists/ui/track_details_sheet.dart';
+import 'package:flo_playlists/ui/track_list.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import 'helpers.dart';
 
@@ -28,8 +31,30 @@ Future<void> _openChart(
   textScale: textScale,
 );
 
+/// Skeletonizers that currently paint bones.
+final Finder _skeleton = find.byWidgetPredicate(
+  (w) => w is Skeletonizer && w.enabled,
+  description: 'enabled Skeletonizer',
+);
+
 Finder _menuItem(String label) =>
     find.widgetWithText(CheckedPopupMenuItem<TrackSort>, label);
+
+/// The big header title. Its text carries word joiners between Hangul
+/// syllables (see keepKoreanWords), so it is found by its plain-text
+/// semantics label.
+Finder _headerTitle(String name) => find.byWidgetPredicate(
+  (w) => w is Text && w.semanticsLabel == name,
+  description: 'header title "$name"',
+);
+
+/// Picks "Open in FLO" or "Copy link" from the app bar's overflow menu,
+/// where compact windows keep them.
+Future<void> _tapLinkAction(WidgetTester tester, String label) async {
+  await tester.tap(find.byTooltip('More actions'));
+  await settle(tester);
+  await tester.tap(find.text(label));
+}
 
 double _top(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text)).dy;
@@ -93,19 +118,19 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.bySemanticsLabel(RegExp(r'^Rank 2, down 2 places, Hello')),
+      find.bySemanticsLabel(RegExp('^Rank 2, down 2 places, Hello')),
       findsOneWidget,
     );
     expect(
-      find.bySemanticsLabel(RegExp(r'^Rank 3, no change, ')),
+      find.bySemanticsLabel(RegExp('^Rank 3, no change, ')),
       findsOneWidget,
     );
     expect(
-      find.bySemanticsLabel(RegExp(r'^Rank 4, new entry, Again')),
+      find.bySemanticsLabel(RegExp('^Rank 4, new entry, Again')),
       findsOneWidget,
     );
     expect(
-      find.bySemanticsLabel(RegExp(r'^Rank 5, rising fast, Zebra')),
+      find.bySemanticsLabel(RegExp('^Rank 5, rising fast, Zebra')),
       findsOneWidget,
     );
     handle.dispose();
@@ -212,7 +237,7 @@ void main() {
     expect(repo.calls.last.force, isTrue);
     // Still the data, no skeleton while refreshing.
     expect(find.text('이 밤을 빌려 말해요'), findsOneWidget);
-    expect(find.byType(SkeletonBox), findsNothing);
+    expect(_skeleton, findsNothing);
 
     pending.completeError(const FloException(FloErrorKind.network));
     await settle(tester);
@@ -283,7 +308,7 @@ void main() {
 
       expect(repo.calls.length, callsBefore + 1);
       expect(repo.calls.last.force, isTrue);
-      expect(find.byType(SkeletonBox), findsNothing);
+      expect(_skeleton, findsNothing);
       final busy = tester.widget<IconButton>(
         find.ancestor(
           of: find.byType(CircularProgressIndicator),
@@ -317,7 +342,7 @@ void main() {
       ..handler = (_, _) => Completer<Playlist>().future;
     await pumpApp(tester, repository: repo, defaultRoute: _detail);
     expect(find.text('Cached'), findsWidgets);
-    expect(find.byType(SkeletonBox), findsNothing);
+    expect(_skeleton, findsNothing);
   });
 
   group('error state', () {
@@ -336,7 +361,7 @@ void main() {
         );
         await _openChart(tester, repo);
         expect(find.text(message), findsOneWidget);
-        expect(find.byType(SkeletonBox), findsNothing);
+        expect(_skeleton, findsNothing);
         if (kind == FloErrorKind.notFound) {
           expect(find.text('Playlist not found'), findsOneWidget);
           await tester.tap(find.text('Try another link'));
@@ -360,7 +385,7 @@ void main() {
       );
       await _openChart(tester, repo);
       expect(find.text("Couldn't load playlist"), findsOneWidget);
-      expect(find.byType(SkeletonBox), findsNothing);
+      expect(_skeleton, findsNothing);
     });
   });
 
@@ -424,12 +449,12 @@ void main() {
           .position;
       // How far the header title bottom is below the pinned bar.
       final distance =
-          tester.getBottomLeft(find.text(name).at(1)).dy -
+          tester.getBottomLeft(_headerTitle(name)).dy -
           tester.getBottomLeft(find.byType(AppBar)).dy;
       expect(distance, greaterThan(0));
       if (scale == 2.0) {
         // The old fixed 300 px threshold fired too early here.
-        expect(distance, greaterThan(320));
+        expect(distance, greaterThan(300));
       }
 
       position.jumpTo(distance - 10);
@@ -463,7 +488,7 @@ void main() {
         ),
       );
       await _openChart(tester, FakeRepository());
-      await tester.tap(find.byTooltip('Open in FLO'));
+      await _tapLinkAction(tester, 'Open in FLO');
       await settle(tester);
       expect(urls, ['https://www.music-flo.com/detail/chart/3550']);
       expect(
@@ -491,7 +516,7 @@ void main() {
       ),
     );
     await _openChart(tester, FakeRepository());
-    await tester.tap(find.byTooltip('Copy link'));
+    await _tapLinkAction(tester, 'Copy link');
     await settle(tester);
     expect(copied, 'https://www.music-flo.com/detail/chart/3550');
     expect(find.text('Link copied'), findsOneWidget);
@@ -504,15 +529,84 @@ void main() {
       handler: (_, _) => Completer<Playlist>().future,
     );
     await _openChart(tester, repo);
-    expect(find.byType(SkeletonScope), findsOneWidget);
+    expect(_skeleton, findsWidgets);
     expect(tester.hasRunningAnimations, isTrue);
+    final scheme = Theme.of(tester.element(_skeleton.first)).colorScheme;
+    for (final s in tester.widgetList<Skeletonizer>(_skeleton)) {
+      expect(s.effect, isA<ShimmerEffect>());
+      expect(
+        (s.effect! as ShimmerEffect).colors,
+        contains(scheme.surfaceContainerHighest),
+      );
+    }
 
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     await tester.pump();
     await tester.pump();
     expect(tester.hasRunningAnimations, isFalse);
+    // Still a skeleton, now flat: one still color from the scheme.
+    expect(_skeleton, findsWidgets);
+    for (final s in tester.widgetList<Skeletonizer>(_skeleton)) {
+      expect(s.effect, isA<SolidColorEffect>());
+      expect(
+        (s.effect! as SolidColorEffect).color,
+        scheme.surfaceContainerHighest,
+      );
+    }
   });
+
+  for (final size in const [Size(400, 900), Size(1400, 900)]) {
+    testWidgets('skeleton at ${size.width.toInt()} px is the real layout '
+        'with placeholder data', (tester) async {
+      final repo = FakeRepository(
+        handler: (_, _) => Completer<Playlist>().future,
+      );
+      await _openChart(tester, repo, size: size);
+
+      // Real track rows, every one a placeholder painted as bones.
+      final rows = tester.widgetList<TrackRow>(find.byType(TrackRow));
+      expect(rows, isNotEmpty);
+      expect(rows.every((r) => r.isPlaceholder), isTrue);
+      expect(
+        find.descendant(of: _skeleton, matching: find.byType(TrackRow)),
+        findsNWidgets(rows.length),
+      );
+      // Real header and toolbar, under a skeleton too.
+      for (final w in [
+        find.text('Placeholder playlist name'),
+        find.byType(TextField),
+      ]) {
+        expect(find.descendant(of: _skeleton, matching: w), findsOneWidget);
+      }
+      // No cover is fetched and no Hero takes part in a flight.
+      expect(
+        find.byWidgetPredicate((w) => w is Image && w.image is! AssetImage),
+        findsNothing,
+      );
+      expect(find.byType(Hero), findsNothing);
+      // Screen readers hear the loading label, not the fake data.
+      final handle = tester.ensureSemantics();
+      expect(find.bySemanticsLabel('Placeholder playlist name'), findsNothing);
+      expect(
+        find.bySemanticsLabel(RegExp('Placeholder track title')),
+        findsNothing,
+      );
+      expect(find.bySemanticsLabel('Loading playlist'), findsOneWidget);
+      handle.dispose();
+      // The app bar stays live: its actions are not skeletonized.
+      expect(
+        find.descendant(
+          of: _skeleton,
+          matching: find.byTooltip(
+            size.width < 600 ? 'More actions' : 'Copy link',
+          ),
+        ),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('export menu sits in the app bar once data is shown', (
     tester,
@@ -537,20 +631,17 @@ void main() {
   ) async {
     final pending = Completer<Playlist>();
     await _openChart(tester, FakeRepository(handler: (_, _) => pending.future));
-    expect(find.byType(SkeletonScope), findsOneWidget);
+    expect(_skeleton, findsWidgets);
 
     pending.complete(samplePlaylist());
     await tester.pump();
     await tester.pump(Motion.medium ~/ 2);
     // Both states on screen, the old one out of reach.
-    expect(find.byType(SkeletonScope), findsOneWidget);
+    expect(_skeleton, findsWidgets);
     expect(find.text('이 밤을 빌려 말해요'), findsOneWidget);
     // Fade only: no slide or scale between the switcher and either state.
     final switcher = find.byType(AnimatedSwitcher);
-    for (final state in [
-      find.byType(SkeletonScope),
-      find.text('이 밤을 빌려 말해요'),
-    ]) {
+    for (final state in [_skeleton, find.text('이 밤을 빌려 말해요')]) {
       for (final type in [SlideTransition, ScaleTransition]) {
         expect(
           find.ancestor(
@@ -566,7 +657,7 @@ void main() {
     }
     final gates = tester.widgetList<IgnorePointer>(
       find.ancestor(
-        of: find.byType(SkeletonScope),
+        of: _skeleton,
         matching: find.descendant(
           of: switcher,
           matching: find.byType(IgnorePointer),
@@ -576,7 +667,7 @@ void main() {
     expect(gates.any((g) => g.ignoring), isTrue);
 
     await settle(tester);
-    expect(find.byType(SkeletonScope), findsNothing);
+    expect(_skeleton, findsNothing);
     expect(find.text('이 밤을 빌려 말해요'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -722,8 +813,9 @@ void main() {
     expect(find.text('No matches'), findsOneWidget);
     expect(find.text('Nothing matches "Hello".'), findsOneWidget);
 
-    // Clearing brings back every track, not just the NEW ones.
-    await tester.tap(find.text('Clear search'));
+    // Clearing brings back every track, not just the NEW ones, and the
+    // button says it drops both.
+    await tester.tap(find.text('Clear search and filter'));
     await tester.pump();
     expect(find.text('Hello'), findsOneWidget);
     expect(find.text('Again'), findsOneWidget);
@@ -749,12 +841,13 @@ void main() {
     expect(find.text('No matches'), findsOneWidget);
     // The message names the filter, not an empty query.
     expect(find.text('Nothing matches "".'), findsNothing);
-    // Tooltip and message both read "New entries only"; the toggle stays
-    // so the filter can be turned off.
-    expect(find.text('New entries only'), findsOneWidget);
+    // A sentence about the filter, not the toggle's tooltip; the toggle
+    // stays so the filter can be turned off.
+    expect(find.text('No new entries in this list right now.'), findsOneWidget);
+    expect(find.text('New entries only'), findsNothing);
     expect(find.byTooltip('New entries only'), findsOneWidget);
 
-    await tester.tap(find.text('Clear search'));
+    await tester.tap(find.text('Show all tracks'));
     await tester.pump();
     expect(find.text('Hello'), findsOneWidget);
     expect(find.byTooltip('New entries only'), findsNothing);
@@ -822,5 +915,118 @@ void main() {
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
     handle.dispose();
+  });
+
+  group('window size classes', () {
+    testWidgets('compact window folds the link actions into a menu', (
+      tester,
+    ) async {
+      await _openChart(tester, FakeRepository(), size: const Size(360, 740));
+      expect(find.byTooltip('Open in FLO'), findsNothing);
+      expect(find.byTooltip('Copy link'), findsNothing);
+      await tester.tap(find.byTooltip('More actions'));
+      await settle(tester);
+      expect(find.text('Open in FLO'), findsOneWidget);
+      expect(find.text('Copy link'), findsOneWidget);
+    });
+
+    for (final size in const [Size(600, 960), Size(1440, 900)]) {
+      testWidgets('${size.width.toInt()} px window shows the link actions '
+          'as buttons', (tester) async {
+        await _openChart(tester, FakeRepository(), size: size);
+        expect(find.byTooltip('Open in FLO'), findsOneWidget);
+        expect(find.byTooltip('Copy link'), findsOneWidget);
+        expect(find.byTooltip('More actions'), findsNothing);
+      });
+    }
+
+    testWidgets('medium window puts the cover beside the title and shows '
+        'the album column', (tester) async {
+      await _openChart(tester, FakeRepository(), size: const Size(768, 1024));
+      final cover = tester.getRect(find.byType(Hero));
+      final title = tester.getRect(_headerTitle('국내 발라드 차트'));
+      expect(title.left, greaterThan(cover.right));
+      expect(find.text('ALBUM'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('phone in landscape still shows tracks on the first screen', (
+      tester,
+    ) async {
+      await _openChart(tester, FakeRepository(), size: const Size(800, 360));
+      final row = find.byType(TrackRow).first;
+      expect(row, findsOneWidget);
+      expect(tester.getRect(row).top, lessThan(360));
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final size in const [Size(400, 900), Size(1400, 900)]) {
+      testWidgets('search toolbar stays pinned while the list scrolls '
+          '(${size.width.toInt()} px)', (tester) async {
+        final long = [
+          for (var i = 0; i < 80; i++)
+            Track(id: i, title: 'Song $i', artist: 'A', album: 'B'),
+        ];
+        await _openChart(
+          tester,
+          FakeRepository(
+            handler: (link, _) async =>
+                samplePlaylist(link: link, tracks: long),
+          ),
+          size: size,
+        );
+        final scrollable = find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        );
+        tester.state<ScrollableState>(scrollable.first).position.jumpTo(2000);
+        await tester.pump();
+        final field = tester.getRect(find.byType(TextField));
+        expect(field.top, greaterThanOrEqualTo(0));
+        expect(field.bottom, lessThan(200));
+      });
+    }
+
+    testWidgets('track details open as a dialog in expanded windows', (
+      tester,
+    ) async {
+      await _openChart(tester, FakeRepository(), size: const Size(1440, 900));
+      await tester.tap(find.text('Hello'));
+      await tester.pumpAndSettle();
+      expect(find.text('Track details'), findsOneWidget);
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(
+        tester.getSize(find.byType(TrackDetailsSheet)).width,
+        lessThanOrEqualTo(560),
+      );
+    });
+  });
+
+  testWidgets('skeleton shows the cover remembered in history as the Hero', (
+    tester,
+  ) async {
+    final store = HistoryStore(MemoryHistoryBackend());
+    await store.record(samplePlaylist());
+    await pumpApp(
+      tester,
+      repository: FakeRepository(
+        handler: (_, _) => Completer<Playlist>().future,
+      ),
+      history: store,
+      defaultRoute: _detail,
+    );
+    expect(_skeleton, findsWidgets);
+    final hero = find.byType(Hero);
+    expect(hero, findsOneWidget);
+    expect(tester.widget<Hero>(hero).tag, playlistCoverHeroTag(chartLink));
+    expect(
+      find.descendant(of: hero, matching: find.byType(Cover)),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<Cover>(find.byType(Cover).first).url,
+      'https://cdn.example/cover.jpg',
+    );
   });
 }

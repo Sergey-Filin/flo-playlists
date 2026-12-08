@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flo_playlists/data/flo_api.dart';
 import 'package:flo_playlists/data/flo_link.dart';
+import 'package:flo_playlists/data/history_store.dart';
 import 'package:flo_playlists/data/models.dart';
 import 'package:flo_playlists/data/playlist_repository.dart';
 import 'package:flo_playlists/ui/playlist_view_model.dart';
@@ -24,6 +25,17 @@ class _ControlledApi extends FloApi {
     queue.add(c);
     return c.future;
   }
+}
+
+/// [FakeRepository] that hands out a history store, like the app's
+/// repository does.
+class _HistoryRepository extends FakeRepository {
+  _HistoryRepository(this.store, {super.handler, super.cached});
+
+  final HistoryStore store;
+
+  @override
+  HistoryStore? get history => store;
 }
 
 void main() {
@@ -175,8 +187,9 @@ void main() {
     expect(vm.visibleTracks.map((e) => e.position), [3, 1, 0, 2, 4]);
     vm.setSort(TrackSort.position);
     expect(vm.visibleTracks.map((e) => e.position), [4, 3, 2, 1, 0]);
-    vm.setAscending(true);
-    vm.setSort(TrackSort.artist);
+    vm
+      ..setAscending(true)
+      ..setSort(TrackSort.artist);
     expect(vm.visibleTracks.map((e) => e.track.artist), [
       'Ahn Ye Eun',
       'Akmu',
@@ -220,9 +233,10 @@ void main() {
       expect(vm.newOnly, isFalse);
 
       var notified = 0;
-      vm.addListener(() => notified++);
-      vm.setNewOnly(true);
-      vm.setNewOnly(true);
+      vm
+        ..addListener(() => notified++)
+        ..setNewOnly(true)
+        ..setNewOnly(true);
       expect(notified, 1);
       expect(vm.newOnly, isTrue);
       expect(vm.visibleTracks.map((e) => e.position), [3, 5]);
@@ -233,9 +247,9 @@ void main() {
 
     test('combines with search and sort', () async {
       final vm = await loaded(tracks);
-      vm.setNewOnly(true);
-
-      vm.setSort(TrackSort.title);
+      vm
+        ..setNewOnly(true)
+        ..setSort(TrackSort.title);
       expect(vm.visibleTracks.map((e) => e.track.title), ['Again', 'Ditto']);
       vm.setAscending(false);
       expect(vm.visibleTracks.map((e) => e.track.title), ['Ditto', 'Again']);
@@ -256,6 +270,97 @@ void main() {
 
       final plain = await loaded([sampleTracks[0], sampleTracks[1]]);
       expect(plain.hasNewTracks, isFalse);
+    });
+  });
+
+  group('history', () {
+    late HistoryStore store;
+
+    setUp(() => store = HistoryStore(MemoryHistoryBackend()));
+
+    test('records the opened playlist once data arrives', () async {
+      final vm = PlaylistViewModel(
+        repository: _HistoryRepository(store),
+        link: chartLink,
+      );
+      addTearDown(vm.dispose);
+      expect(store.history, isEmpty);
+      await pumpEventQueue();
+      expect(store.history.single.name, '국내 발라드 차트');
+    });
+
+    test('refreshes do not record again', () async {
+      var n = 0;
+      final repo = _HistoryRepository(
+        store,
+        handler: (link, _) async => samplePlaylist(link: link, name: 'v${++n}'),
+      );
+      final vm = PlaylistViewModel(repository: repo, link: chartLink);
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      final openedAt = store.history.single.openedAt;
+
+      expect(await vm.refresh(), isNull);
+      expect(await vm.refresh(), isNull);
+      expect(vm.playlist!.name, 'v3');
+      expect(store.history.single.name, 'v1');
+      expect(store.history.single.openedAt, openedAt);
+    });
+
+    test('a cached open records the fresh data once', () async {
+      final repo = _HistoryRepository(
+        store,
+        cached: samplePlaylist(name: 'Cached'),
+        handler: (link, _) async => samplePlaylist(link: link, name: 'Fresh'),
+      );
+      final vm = PlaylistViewModel(repository: repo, link: chartLink);
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      expect(store.history.single.name, 'Fresh');
+    });
+
+    test(
+      'a cached open records the cached data when the check fails',
+      () async {
+        final repo = _HistoryRepository(
+          store,
+          cached: samplePlaylist(name: 'Cached'),
+          handler: (_, _) async =>
+              throw const FloException(FloErrorKind.network),
+        );
+        final vm = PlaylistViewModel(repository: repo, link: chartLink);
+        addTearDown(vm.dispose);
+        await pumpEventQueue();
+        expect(store.history.single.name, 'Cached');
+      },
+    );
+
+    test('a failed open records nothing, a retry that works does', () async {
+      final repo = _HistoryRepository(
+        store,
+        handler: (_, _) async => throw const FloException(FloErrorKind.network),
+      );
+      final vm = PlaylistViewModel(repository: repo, link: chartLink);
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      expect(vm.status, PlaylistStatus.error);
+      expect(store.history, isEmpty);
+
+      repo.handler = (link, _) async => samplePlaylist(link: link);
+      await vm.retry();
+      await pumpEventQueue();
+      expect(store.history.single.link, chartLink);
+    });
+
+    test('each opening of the page records', () async {
+      final repo = _HistoryRepository(store);
+      final first = PlaylistViewModel(repository: repo, link: chartLink);
+      await pumpEventQueue();
+      first.dispose();
+      final second = PlaylistViewModel(repository: repo, link: channelLink);
+      addTearDown(second.dispose);
+      await pumpEventQueue();
+      expect(store.history.map((e) => e.link), [channelLink, chartLink]);
     });
   });
 }

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>FLO Playlists: Privacy Policy</title>
+  <style>
+    :root {
+      --bg: #fcf8ff;
+      --fg: #1b1b21;
+      --muted: #55555f;
+      --accent: #3f3fff;
+      --rule: rgba(63, 63, 255, 0.2);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #131318;
+        --fg: #e4e1e9;
+        --muted: #b0aeb8;
+        --accent: #c0c1ff;
+        --rule: rgba(192, 193, 255, 0.25);
+      }
+    }
+    html { background: var(--bg); }
+    body {
+      margin: 0;
+      padding: 24px 20px 64px;
+      background: var(--bg);
+      color: var(--fg);
+      font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans KR", sans-serif;
+    }
+    main { max-width: 42rem; margin: 0 auto; }
+    h1 { font-size: 1.75rem; line-height: 1.25; margin: 0 0 0.25rem; }
+    h2 { font-size: 1.25rem; margin: 2.5rem 0 0.5rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
+    h3 { font-size: 1.05rem; margin: 1.5rem 0 0.25rem; }
+    p, ul { margin: 0.5rem 0; }
+    ul { padding-left: 1.25rem; }
+    li { margin: 0.35rem 0; }
+    a { color: var(--accent); }
+    nav { margin: 1rem 0 0; color: var(--muted); }
+    nav a { margin-right: 1rem; }
+    .meta { color: var(--muted); margin: 0; }
+  </style>
+</head>
+<body>
+<main>
+
+  <h1 id="en">FLO Playlists: Privacy Policy</h1>
+  <p class="meta">Also available in <a href="#ru">Русский</a> and <a href="#ko">한국어</a>.</p>
+
+  <p>FLO Playlists is an app for viewing FLO charts and playlists. This page describes what the app does with data.</p>
+
+  <h3>What the developer collects</h3>
+  <p>Nothing. The app has no accounts, no analytics, no crash reporting and no ads, and it has no backend of its own. The developer receives no data from the app.</p>
+
+  <h3>Network requests</h3>
+  <p>The app loads chart and playlist data directly from FLO (music-flo.com), and cover images from the FLO image CDN. Every request goes straight from your device to FLO. Because of that, FLO sees your IP address, your user agent and which chart or playlist you opened. This is governed by FLO's own privacy policy. The app does not send anything else.</p>
+  <p>The web version has two more parties. The site is hosted on Cloudflare Workers, and like any web host Cloudflare sees request metadata such as your IP address, user agent and the pages you load. The web app also loads the Flutter rendering engine (CanvasKit) and, if a character is missing from the bundled fonts, fallback fonts from Google's servers (www.gstatic.com and fonts.gstatic.com), so Google sees your IP address and user agent for those requests. The Android, iOS and desktop apps do not make these requests.</p>
+
+  <h3>Data stored on your device</h3>
+  <p>The app keeps a history of the charts and playlists you opened and your favorites, using the device's local storage. Each entry holds the kind, id, name, cover URL and the time it was opened. The app never sends this data anywhere. The "Clear history" button on the home screen removes the history only. Favorites stay until you unstar them one by one ("Remove from favorites"). Uninstalling the app removes both.</p>
+  <p>The interface language you pick is also stored only on your device. Nothing is sent.</p>
+
+  <h3>Backups</h3>
+  <ul>
+    <li>Android: the app turns off Auto Backup (<code>android:allowBackup="false"</code>) and sets data extraction rules that exclude all app data from both cloud backup and device-to-device transfer. This has not been tested on a physical device.</li>
+    <li>iOS: an iCloud or Finder backup of your iPhone still includes this data.</li>
+  </ul>
+
+  <h3>Sharing and links</h3>
+  <p>The app can receive links shared into it. When you share or export, it passes the text you asked to share to the system share sheet or the clipboard. FLO links open in your browser or in the FLO app.</p>
+
+  <h3>Permissions</h3>
+  <p>On Android the app requests the INTERNET permission only.</p>
+
+  <h3>Contact</h3>
+  <p>Questions about this policy: open an issue at <a href="https://github.com/Sergey-Filin/flo-playlists/issues">github.com/Sergey-Filin/flo-playlists/issues</a>.</p>
+
+  <h2 id="ru" lang="ru">Русский: политика конфиденциальности</h2>
+
+  <p lang="ru">FLO Playlists это приложение для просмотра чартов и плейлистов FLO. Здесь описано, что приложение делает с данными.</p>
+
+  <h3 lang="ru">Что собирает разработчик</h3>
+  <p lang="ru">Ничего. В приложении нет аккаунтов, аналитики, отчётов о сбоях и рекламы, своего сервера у него тоже нет. Разработчик не получает от приложения никаких данных.</p>
+
+  <h3 lang="ru">Сетевые запросы</h3>
+  <p lang="ru">Приложение загружает данные чартов и плейлистов напрямую с FLO (music-flo.com), а обложки с CDN изображений FLO. Каждый запрос уходит с вашего устройства прямо в FLO. Поэтому FLO видит ваш IP-адрес, user agent и то, какой чарт или плейлист вы открыли. На это распространяется собственная политика конфиденциальности FLO. Больше приложение ничего не отправляет.</p>
+  <p lang="ru">У веб-версии есть ещё две стороны. Сайт размещён на Cloudflare Workers, и Cloudflare, как любой хостинг, видит метаданные запросов: ваш IP-адрес, user agent и то, какие страницы вы загружаете. Кроме того, веб-приложение загружает движок отрисовки Flutter (CanvasKit) и, если какого-то символа нет во встроенных шрифтах, запасные шрифты с серверов Google (www.gstatic.com и fonts.gstatic.com). Для этих запросов Google видит ваш IP-адрес и user agent. Приложения для Android, iOS и компьютеров таких запросов не делают.</p>
+
+  <h3 lang="ru">Данные на устройстве</h3>
+  <p lang="ru">Приложение хранит историю открытых чартов и плейлистов и избранное в локальном хранилище устройства. Для каждой записи сохраняются тип, id, название, ссылка на обложку и время открытия. Приложение никуда не отправляет эти данные. Кнопка "Очистить историю" на главном экране удаляет только историю. Избранное остаётся, пока вы не снимете звёздочку с каждой записи ("Убрать из избранного"). При удалении приложения пропадает и то, и другое.</p>
+  <p lang="ru">Выбранный язык интерфейса тоже хранится только на устройстве. Никуда он не отправляется.</p>
+
+  <h3 lang="ru">Резервные копии</h3>
+  <ul lang="ru">
+    <li>Android: автобэкап отключён (<code>android:allowBackup="false"</code>), а правила извлечения данных исключают все данные приложения и из облачной копии, и из переноса с устройства на устройство. На физическом устройстве это не проверялось.</li>
+    <li>iOS: резервная копия iPhone в iCloud или через Finder по-прежнему включает эти данные.</li>
+  </ul>
+
+  <h3 lang="ru">Отправка и ссылки</h3>
+  <p lang="ru">Приложение может принимать ссылки, отправленные в него из других приложений. При экспорте или "Поделиться" оно передаёт выбранный вами текст в системное меню отправки или в буфер обмена. Ссылки FLO открываются в браузере или в приложении FLO.</p>
+
+  <h3 lang="ru">Разрешения</h3>
+  <p lang="ru">На Android приложение запрашивает только разрешение INTERNET.</p>
+
+  <h3 lang="ru">Контакты</h3>
+  <p lang="ru">Вопросы по этой политике: создайте issue на <a href="https://github.com/Sergey-Filin/flo-playlists/issues">github.com/Sergey-Filin/flo-playlists/issues</a>.</p>
+
+  <h2 id="ko" lang="ko">한국어: 개인정보 처리방침</h2>
+
+  <p lang="ko">FLO Playlists는 FLO 차트와 플레이리스트를 보여 주는 앱입니다. 이 페이지는 앱이 데이터를 어떻게 다루는지 설명합니다.</p>
+
+  <h3 lang="ko">개발자가 수집하는 정보</h3>
+  <p lang="ko">없습니다. 앱에는 계정, 분석, 충돌 보고, 광고가 없고 자체 서버도 없습니다. 개발자는 앱으로부터 어떤 데이터도 받지 않습니다.</p>
+
+  <h3 lang="ko">네트워크 요청</h3>
+  <p lang="ko">앱은 차트와 플레이리스트 데이터를 FLO(music-flo.com)에서 직접 불러오고, 커버 이미지는 FLO 이미지 CDN에서 불러옵니다. 모든 요청은 기기에서 FLO로 바로 전송됩니다. 따라서 FLO는 사용자의 IP 주소, user agent, 그리고 어떤 차트나 플레이리스트를 열었는지 알 수 있습니다. 이 부분에는 FLO 자체의 개인정보 처리방침이 적용됩니다. 앱은 그 밖의 정보를 전송하지 않습니다.</p>
+  <p lang="ko">웹 버전에는 두 곳이 더 관여합니다. 웹사이트는 Cloudflare Workers에서 호스팅되며, 다른 호스팅 서비스와 마찬가지로 Cloudflare는 IP 주소, user agent, 불러온 페이지 같은 요청 메타데이터를 볼 수 있습니다. 또한 웹 앱은 Flutter 렌더링 엔진(CanvasKit)과, 내장 글꼴에 없는 문자가 있을 때 대체 글꼴을 Google 서버(www.gstatic.com, fonts.gstatic.com)에서 불러옵니다. 이 요청에 대해 Google은 사용자의 IP 주소와 user agent를 볼 수 있습니다. Android, iOS, 데스크톱 앱은 이런 요청을 하지 않습니다.</p>
+
+  <h3 lang="ko">기기에 저장되는 데이터</h3>
+  <p lang="ko">앱은 열어 본 차트와 플레이리스트 기록, 그리고 즐겨찾기를 기기의 로컬 저장소에 보관합니다. 각 항목에는 종류, id, 이름, 커버 URL, 열어 본 시각이 들어 있습니다. 앱은 이 데이터를 어디에도 전송하지 않습니다. 홈 화면의 "기록 지우기" 버튼은 기록만 지웁니다. 즐겨찾기는 항목마다 별표를 해제할 때까지("즐겨찾기에서 삭제") 남아 있습니다. 앱을 삭제하면 둘 다 지워집니다.</p>
+  <p lang="ko">선택한 인터페이스 언어도 기기에만 저장되며 어디에도 전송되지 않습니다.</p>
+
+  <h3 lang="ko">백업</h3>
+  <ul lang="ko">
+    <li>Android: 자동 백업이 꺼져 있고(<code>android:allowBackup="false"</code>), 데이터 추출 규칙이 클라우드 백업과 기기 간 전송 모두에서 앱 데이터를 제외합니다. 실제 기기에서는 테스트하지 않았습니다.</li>
+    <li>iOS: iPhone의 iCloud 또는 Finder 백업에는 이 데이터가 여전히 포함됩니다.</li>
+  </ul>
+
+  <h3 lang="ko">공유와 링크</h3>
+  <p lang="ko">앱은 다른 앱에서 공유된 링크를 받을 수 있습니다. 공유하거나 내보낼 때는 사용자가 요청한 텍스트를 시스템 공유 시트나 클립보드로 전달합니다. FLO 링크는 브라우저 또는 FLO 앱에서 열립니다.</p>
+
+  <h3 lang="ko">권한</h3>
+  <p lang="ko">Android에서 앱은 INTERNET 권한만 요청합니다.</p>
+
+  <h3 lang="ko">문의</h3>
+  <p lang="ko">이 방침에 관한 질문은 <a href="https://github.com/Sergey-Filin/flo-playlists/issues">github.com/Sergey-Filin/flo-playlists/issues</a>에 이슈를 남겨 주세요.</p>
+
+</main>
+</body>
+</html>

@@ -1,15 +1,16 @@
-export 'flo_exception.dart';
-
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
+import 'package:flo_playlists/data/chart_menu.dart';
+import 'package:flo_playlists/data/flo_exception.dart';
+import 'package:flo_playlists/data/flo_link.dart';
+import 'package:flo_playlists/data/models.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/retry.dart';
 
-import 'chart_menu.dart';
-import 'flo_exception.dart';
-import 'flo_link.dart';
-import 'models.dart';
+export 'flo_exception.dart';
 
 /// Client for the public JSON API behind www.music-flo.com.
 ///
@@ -19,11 +20,16 @@ import 'models.dart';
 /// Every failure surfaces as a [FloException]; nothing here produces
 /// user-facing text.
 class FloApi implements ChartMenuSource {
-  /// Without [client], requests go through a [RetryClient] that retries
-  /// twice on 5xx responses and connection errors. An injected client is
-  /// used as-is.
-  FloApi({http.Client? client, this.timeout = const Duration(seconds: 15)})
-    : _client = client ?? _defaultClient();
+  /// Without [client], requests go through [retryingClient]: up to three
+  /// attempts, each with its own [timeout]. An injected client gets the
+  /// per-attempt [timeout] but no retries.
+  FloApi({
+    http.Client? client,
+    this.timeout = const Duration(seconds: 15),
+    this.optionalTimeout = const Duration(seconds: 3),
+  }) : _client = client != null
+           ? AttemptTimeoutClient(client, timeout)
+           : retryingClient(http.Client(), timeout: timeout);
 
   static const _base = 'https://www.music-flo.com/api';
   static const _okCode = '2000000';
@@ -34,14 +40,40 @@ class FloApi implements ChartMenuSource {
   static final _dateTime = RegExp(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$');
 
   final http.Client _client;
+
+  /// Limit for one attempt: from sending the request to the last byte of
+  /// the body. With retries the worst case is about three timeouts plus
+  /// the backoff delays (0.5 s and 0.75 s by default).
   final Duration timeout;
 
-  static http.Client _defaultClient() => RetryClient(
-    http.Client(),
+  /// How long a chart waits for its optional extras (play times, update
+  /// time) once the track list is in. Whatever is not done by then is left
+  /// out; the requests themselves are not cancelled.
+  final Duration optionalTimeout;
+
+  /// [inner] with a per-attempt [timeout], wrapped in a [RetryClient] that
+  /// retries twice on 5xx responses, connection errors and timed-out
+  /// attempts. Each attempt reads the whole body before [RetryClient] sees
+  /// the response, so a body that hangs or breaks off after the headers is
+  /// retried too. A timed-out attempt is aborted through http's
+  /// [http.Abortable] API, so the client can drop the connection. A caller
+  /// abort ends in [http.RequestAbortedException] and is never retried.
+  @visibleForTesting
+  static http.Client retryingClient(
+    http.Client inner, {
+    required Duration timeout,
+    Duration Function(int retryCount)? delay,
+  }) => RetryClient(
+    _BufferedBodyClient(AttemptTimeoutClient(inner, timeout)),
     retries: 2,
     when: (res) => res.statusCode >= 500,
-    whenError: (e, _) => e is http.ClientException,
+    whenError: (e, _) => e is http.ClientException || e is TimeoutException,
+    delay: delay ?? _defaultRetryDelay,
   );
+
+  // Same schedule as RetryClient's default: 500 ms, then x1.5.
+  static Duration _defaultRetryDelay(int retryCount) =>
+      const Duration(milliseconds: 500) * math.pow(1.5, retryCount);
 
   Future<Playlist> fetch(FloLink link) async {
     try {
@@ -101,15 +133,13 @@ class FloApi implements ChartMenuSource {
     );
     final rawTracks = _requireList(data, 'trackList');
 
-    // Durations are a nice-to-have: show the chart even if this call fails.
-    var playTimes = const <int, Duration>{};
-    try {
-      playTimes = await _fetchPlayTimes(
-        rawTracks.map((t) => t['id']).whereType<int>().toList(),
-      );
-    } catch (_) {
-      playTimes = const {};
-    }
+    // Durations are a nice-to-have too. Both extras share one short budget
+    // that starts now, so a hung or retried call can't hold a loaded chart.
+    final (playTimes, updatedAt) = await (
+      _fetchPlayTimes(rawTracks.map((t) => t['id']).whereType<int>().toList())
+          .timeout(optionalTimeout, onTimeout: () => const {}),
+      updatedAtFuture.timeout(optionalTimeout, onTimeout: () => null),
+    ).wait;
 
     final tracks = [
       for (final t in rawTracks)
@@ -125,8 +155,7 @@ class FloApi implements ChartMenuSource {
       name: _requireString(data, 'name'),
       description: _description(data),
       period: _string(data['basedOnUpdate']),
-      updatedAt:
-          await updatedAtFuture ?? _parseKstDateTime(data['updateDateTime']),
+      updatedAt: updatedAt ?? _parseKstDateTime(data['updateDateTime']),
       // Charts have no cover of their own, FLO shows the top track's album.
       coverUrl:
           _pickImage(data['imgList'], 500) ??
@@ -163,33 +192,39 @@ class FloApi implements ChartMenuSource {
       final data = await _get('/display/v1/browser/chart/${link.id}');
       final chart = data['chart'];
       return chart is Map ? _parseKstDateTime(chart['updateDateTime']) : null;
-    } catch (_) {
+    } on Object {
       return null;
     }
   }
 
+  /// Play times by track id; empty when the call fails. Never throws.
   Future<Map<int, Duration>> _fetchPlayTimes(List<int> ids) async {
     if (ids.isEmpty) return const {};
-    final data = await _get('/meta/v1/track/list?trackIdList=${ids.join(',')}');
-    final result = <int, Duration>{};
-    for (final t in _list(data['list'])) {
-      final id = t['id'];
-      final time = parsePlayTime(t['playTime']);
-      if (id is int && time != null) result[id] = time;
+    try {
+      final data = await _get(
+        '/meta/v1/track/list?trackIdList=${ids.join(',')}',
+      );
+      final result = <int, Duration>{};
+      for (final t in _list(data['list'])) {
+        final id = t['id'];
+        final time = parsePlayTime(t['playTime']);
+        if (id is int && time != null) result[id] = time;
+      }
+      return result;
+    } on Object {
+      return const {};
     }
-    return result;
   }
 
   /// GETs [path] and returns the `data` object of a successful FLO envelope.
   Future<Map<String, dynamic>> _get(String path) async {
     final http.Response res;
     try {
-      res = await _client
-          .get(
-            Uri.parse('$_base$path'),
-            headers: {'Accept': 'application/json'},
-          )
-          .timeout(timeout);
+      // The timeout is applied per attempt by [AttemptTimeoutClient].
+      res = await _client.get(
+        Uri.parse('$_base$path'),
+        headers: {'Accept': 'application/json'},
+      );
     } on TimeoutException {
       throw FloException(FloErrorKind.timeout, path);
     } catch (e) {
@@ -333,4 +368,165 @@ class FloApi implements ChartMenuSource {
     );
     return fit['url'] as String;
   }
+}
+
+/// Gives every request sent through the inner client its own deadline of
+/// [timeout], covering the response headers and the whole body.
+///
+/// Each request is resent to the inner client as an
+/// `http.AbortableStreamedRequest`; when the deadline passes, its abort
+/// trigger fires (clients that support
+/// aborting, like IOClient and BrowserClient, drop the connection) and the
+/// caller gets a [TimeoutException], either from [send] or from the body
+/// stream. Placed under a [RetryClient], it makes a hung attempt fail on its
+/// own so the next attempt can start. An abort trigger on the original
+/// request is forwarded and still ends in `http.RequestAbortedException`.
+@visibleForTesting
+class AttemptTimeoutClient extends http.BaseClient {
+  AttemptTimeoutClient(this._inner, this.timeout);
+
+  final http.Client _inner;
+  final Duration timeout;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final abort = Completer<void>();
+    void fireAbort() {
+      if (!abort.isCompleted) abort.complete();
+    }
+
+    if (request case http.Abortable(:final abortTrigger?)) {
+      unawaited(abortTrigger.whenComplete(fireAbort));
+    }
+
+    final copy =
+        http.AbortableStreamedRequest(
+            request.method,
+            request.url,
+            abortTrigger: abort.future,
+          )
+          ..contentLength = request.contentLength
+          ..followRedirects = request.followRedirects
+          ..headers.addAll(request.headers)
+          ..maxRedirects = request.maxRedirects
+          ..persistentConnection = request.persistentConnection;
+    request.finalize().listen(
+      copy.sink.add,
+      onError: copy.sink.addError,
+      onDone: copy.sink.close,
+      cancelOnError: true,
+    );
+
+    final error = TimeoutException('No complete response in $timeout', timeout);
+    final headersTimeout = Completer<http.StreamedResponse>();
+    // Set once the headers are in: the deadline then ends the body instead.
+    void Function()? onBodyTimeout;
+    var timedOut = false;
+    final timer = Timer(timeout, () {
+      timedOut = true;
+      fireAbort();
+      final body = onBodyTimeout;
+      if (body != null) {
+        body();
+      } else {
+        headersTimeout.completeError(error);
+      }
+    });
+
+    final http.StreamedResponse response;
+    try {
+      // Future.any keeps listening to the loser, so a late error from the
+      // aborted send is not reported as unhandled.
+      response = await Future.any([_inner.send(copy), headersTimeout.future]);
+    } catch (_) {
+      timer.cancel();
+      if (timedOut) throw error;
+      rethrow;
+    }
+    if (timedOut) {
+      // The headers raced the timer and lost; drop the response.
+      unawaited(response.stream.listen(null).cancel().catchError((_) {}));
+      throw error;
+    }
+
+    late final StreamSubscription<List<int>> sub;
+    final body = StreamController<List<int>>(sync: true);
+    var listening = false;
+    var upstreamClosed = false;
+    onBodyTimeout = () {
+      if (body.isClosed) return;
+      if (listening && !upstreamClosed) {
+        upstreamClosed = true;
+        unawaited(sub.cancel().catchError((_) {}));
+      }
+      body.addError(error);
+      unawaited(body.close());
+    };
+    body
+      ..onListen = () {
+        listening = true;
+        sub = response.stream.listen(
+          body.add,
+          onError: body.addError,
+          onDone: () {
+            upstreamClosed = true;
+            timer.cancel();
+            if (!body.isClosed) unawaited(body.close());
+          },
+        );
+      }
+      ..onPause = (() => sub.pause())
+      ..onResume = (() => sub.resume())
+      ..onCancel = () {
+        timer.cancel();
+        // Only wait for a live upstream. Returning the cancel future of a
+        // finished one held back the done event until the end of a widget
+        // test (fake clock).
+        if (upstreamClosed || !listening) return null;
+        return sub.cancel();
+      };
+
+    return http.StreamedResponse(
+      body.stream,
+      response.statusCode,
+      contentLength: response.contentLength,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
+/// Reads the whole response body inside [send], so an error in the body
+/// (a [TimeoutException] from [AttemptTimeoutClient], a dropped connection)
+/// comes out of [send], where [RetryClient] can retry it. Without this,
+/// [RetryClient] only sees errors that happen before the headers.
+class _BufferedBodyClient extends http.BaseClient {
+  _BufferedBodyClient(this._inner);
+
+  final http.Client _inner;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final response = await _inner.send(request);
+    final bytes = await response.stream.toBytes();
+    return http.StreamedResponse(
+      Stream.value(bytes),
+      response.statusCode,
+      contentLength: bytes.length,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
+  }
+
+  @override
+  void close() => _inner.close();
 }

@@ -9,6 +9,10 @@
   "linkFieldHint": "https://www.music-flo.com/detail/chart/3550",
   "clearTooltip": "Clear",
   "pasteTooltip": "Paste",
+  "languageTooltip": "Language",
+  "@languageTooltip": {"description": "Tooltip of the globe button on the home screen that opens the interface language menu."},
+  "languageSystem": "System",
+  "@languageSystem": {"description": "Language menu item that follows the device language."},
   "showTracks": "Show tracks",
   "examplesTitle": "Or try one of these",
   "exampleBalladChart": "Korean ballad chart",
@@ -17,6 +21,8 @@
   "errorEmptyLink": "Paste a link to a FLO chart or playlist",
   "errorInvalidLink": "That's not a FLO chart or playlist link",
   "clipboardEmpty": "Clipboard is empty",
+  "clipboardPasteFailed": "Couldn't read the clipboard",
+  "clipboardCopyFailed": "Couldn't copy to the clipboard",
   "sharedTextHasNoLink": "The shared text has no FLO chart or playlist link",
 
   "copyLink": "Copy link",
@@ -80,8 +86,6 @@
   "sortArtist": "Artist",
   "sortAlbum": "Album",
   "sortDuration": "Duration",
-  "sortAscending": "Ascending",
-  "sortDescending": "Descending",
 
   "rankNew": "NEW",
   "rankSameSemantics": "no change",
@@ -129,5 +133,15 @@
   "removeFromHistory": "Remove from recent",
   "chartUpdated": "Updated {time}",
   "@chartUpdated": {"placeholders": {"time": {"type": "String"}}},
-  "filterNewOnly": "New entries only"
+  "filterNewOnly": "New entries only",
+  "moreActions": "More actions",
+  "noNewTracksMessage": "No new entries in this list right now.",
+  "showAllTracks": "Show all tracks",
+  "clearFilters": "Clear search and filter",
+  "historyCleared": "History cleared",
+  "undo": "Undo",
+  "exportCsvCopied": "CSV copied to clipboard",
+  "@exportCsvCopied": {
+    "description": "Snack bar after Save as CSV on Linux, where files cannot be shared and the CSV text goes to the clipboard instead."
+  }
 }

@@ -1,12 +1,29 @@
 import 'dart:async';
 
+import 'package:flo_playlists/data/flo_link.dart';
 import 'package:flutter/foundation.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
-import '../data/flo_link.dart';
-
 /// Text shared into the app from other apps (Android share sheet etc).
 abstract class IncomingLinks {
+  /// Real implementation on Android and iOS, a silent no-op elsewhere.
+  factory IncomingLinks.platform() {
+    if (kIsWeb) return _NoIncomingLinks();
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+      case TargetPlatform.iOS:
+        return _SharingIntentLinks(ReceiveSharingIntent.instance);
+      case TargetPlatform.fuchsia:
+      case TargetPlatform.linux:
+      case TargetPlatform.macOS:
+      case TargetPlatform.windows:
+        return _NoIncomingLinks();
+    }
+  }
+
+  /// No-op implementation for web, desktop and tests.
+  factory IncomingLinks.none() = _NoIncomingLinks;
+
   /// Text the app was launched with, if any. Called once at startup.
   Future<String?> initialText();
 
@@ -15,21 +32,6 @@ abstract class IncomingLinks {
   Stream<String> get texts;
 
   void dispose();
-
-  /// Real implementation on supported platforms, [none] elsewhere.
-  factory IncomingLinks.platform() {
-    if (kIsWeb) return _NoIncomingLinks();
-    switch (defaultTargetPlatform) {
-      case TargetPlatform.android:
-      case TargetPlatform.iOS:
-        return _SharingIntentLinks(ReceiveSharingIntent.instance);
-      default:
-        return _NoIncomingLinks();
-    }
-  }
-
-  /// No-op implementation for web, desktop and tests.
-  factory IncomingLinks.none() = _NoIncomingLinks;
 }
 
 class _NoIncomingLinks implements IncomingLinks {
@@ -93,9 +95,9 @@ class _SharingIntentLinks implements IncomingLinks {
 
   @override
   void dispose() {
-    _sub?.cancel();
+    unawaited(_sub?.cancel());
     _sub = null;
-    _controller.close();
+    unawaited(_controller.close());
   }
 
   /// The first item text that holds a FLO link, otherwise all item texts

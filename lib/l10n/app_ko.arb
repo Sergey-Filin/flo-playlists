@@ -7,6 +7,8 @@
   "linkFieldHint": "https://www.music-flo.com/detail/chart/3550",
   "clearTooltip": "지우기",
   "pasteTooltip": "붙여넣기",
+  "languageTooltip": "언어",
+  "languageSystem": "시스템 설정",
   "showTracks": "곡 보기",
   "examplesTitle": "이런 링크도 열어 보세요",
   "exampleBalladChart": "국내 발라드 차트",
@@ -15,6 +17,8 @@
   "errorEmptyLink": "FLO 차트나 플레이리스트 링크를 붙여 넣으세요",
   "errorInvalidLink": "FLO 차트나 플레이리스트 링크가 아닙니다",
   "clipboardEmpty": "클립보드가 비어 있습니다",
+  "clipboardPasteFailed": "클립보드를 읽지 못했습니다",
+  "clipboardCopyFailed": "클립보드에 복사하지 못했습니다",
   "sharedTextHasNoLink": "공유된 텍스트에 FLO 차트나 플레이리스트 링크가 없습니다",
 
   "copyLink": "링크 복사",
@@ -67,8 +71,6 @@
   "sortArtist": "아티스트",
   "sortAlbum": "앨범",
   "sortDuration": "재생 시간",
-  "sortAscending": "오름차순",
-  "sortDescending": "내림차순",
 
   "rankNew": "NEW",
   "rankSameSemantics": "순위 변동 없음",
@@ -109,5 +111,12 @@
   "clearHistory": "기록 지우기",
   "removeFromHistory": "최근 목록에서 삭제",
   "chartUpdated": "{time} 업데이트",
-  "filterNewOnly": "신곡만"
+  "filterNewOnly": "신곡만",
+  "moreActions": "더보기",
+  "noNewTracksMessage": "지금은 이 목록에 새로 진입한 곡이 없습니다.",
+  "showAllTracks": "전체 곡 보기",
+  "clearFilters": "검색어와 필터 지우기",
+  "historyCleared": "기록을 지웠습니다",
+  "undo": "실행 취소",
+  "exportCsvCopied": "CSV를 클립보드에 복사했습니다"
 }

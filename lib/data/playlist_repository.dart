@@ -1,33 +1,42 @@
 import 'dart:async';
 
-import 'flo_api.dart';
-import 'flo_link.dart';
-import 'history_store.dart';
-import 'models.dart';
+import 'package:flo_playlists/data/flo_api.dart';
+import 'package:flo_playlists/data/flo_link.dart';
+import 'package:flo_playlists/data/history_store.dart';
+import 'package:flo_playlists/data/models.dart';
 
 /// Source of truth for playlists: wraps [FloApi] with a short in-memory
 /// cache.
 ///
-/// Entries are fresh for [ttl], measured with the injected clock. Concurrent
-/// loads of the same link share one request. Failures are never cached and
-/// never evict the last good value.
+/// Entries are fresh for [ttl], measured with the injected clock. At most
+/// [maxEntries] links are kept; past that the least recently used one is
+/// dropped. Concurrent loads of the same link share one request. Failures
+/// are never cached and never evict the last good value.
 ///
-/// Every successful [load], cached or not, is recorded in [history] when
-/// one is given. The repository does not own [history] and never disposes
-/// it.
+/// [history] is only carried here so screens can reach it: the repository
+/// never writes to it (the playlist screen records an open), does not own
+/// it and never disposes it.
 class PlaylistRepository {
   PlaylistRepository(
     this.api, {
     this.ttl = const Duration(minutes: 10),
+    this.maxEntries = 30,
     this.history,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  }) : assert(maxEntries > 0, 'maxEntries must be positive'),
+       _clock = clock ?? DateTime.now;
 
   final FloApi api;
   final Duration ttl;
+
+  /// Cache size limit, in links.
+  final int maxEntries;
+
   final HistoryStore? history;
   final DateTime Function() _clock;
 
+  /// Insertion order is the LRU order: a hit moves the entry to the end,
+  /// eviction takes the first one.
   final _cache = <FloLink, _Entry>{};
 
   /// Any in-flight request per link, the latest one started.
@@ -53,16 +62,16 @@ class PlaylistRepository {
     if (forceRefresh) {
       return _pendingForced[link] ?? _start(link, forced: true);
     }
-    final entry = _cache[link];
+    final entry = _touch(link);
     if (entry != null && _clock().difference(entry.fetchedAt) < ttl) {
-      _record(entry.playlist);
-      return Future.value(entry.playlist);
+      return Future.syncValue(entry.playlist);
     }
     return _pending[link] ?? _start(link, forced: false);
   }
 
-  /// Cached value, fresh or stale, without a network call.
-  Playlist? peek(FloLink link) => _cache[link]?.playlist;
+  /// Cached value, fresh or stale, without a network call. Counts as a use
+  /// for the LRU order.
+  Playlist? peek(FloLink link) => _touch(link)?.playlist;
 
   /// Clears the cache and closes [api]. Requests still in flight complete
   /// for their callers but are no longer stored.
@@ -78,8 +87,10 @@ class PlaylistRepository {
     final seq = ++_seq;
     late final Future<Playlist> future;
     future = _fetch(link, seq).whenComplete(() {
-      if (identical(_pending[link], future)) _pending.remove(link);
-      if (identical(_pendingForced[link], future)) _pendingForced.remove(link);
+      if (identical(_pending[link], future)) unawaited(_pending.remove(link));
+      if (identical(_pendingForced[link], future)) {
+        unawaited(_pendingForced.remove(link));
+      }
     });
     _pending[link] = future;
     if (forced) _pendingForced[link] = future;
@@ -89,17 +100,21 @@ class PlaylistRepository {
   Future<Playlist> _fetch(FloLink link, int seq) async {
     final playlist = await api.fetch(link);
     if (_disposed) return playlist;
-    _record(playlist);
-    final current = _cache[link];
-    if (current == null || current.seq < seq) {
-      _cache[link] = _Entry(playlist, _clock(), seq);
+    final current = _cache.remove(link);
+    _cache[link] = current == null || current.seq < seq
+        ? _Entry(playlist, _clock(), seq)
+        : current;
+    while (_cache.length > maxEntries) {
+      _cache.remove(_cache.keys.first);
     }
     return playlist;
   }
 
-  void _record(Playlist playlist) {
-    final history = this.history;
-    if (history != null) unawaited(history.record(playlist));
+  /// Returns the entry for [link] and marks it as the most recently used.
+  _Entry? _touch(FloLink link) {
+    final entry = _cache.remove(link);
+    if (entry != null) _cache[link] = entry;
+    return entry;
   }
 }
 

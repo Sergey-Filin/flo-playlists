@@ -1,12 +1,11 @@
+import 'package:flo_playlists/data/flo_link.dart';
+import 'package:flo_playlists/data/playlist_repository.dart';
+import 'package:flo_playlists/ui/common.dart';
+import 'package:flo_playlists/ui/home_page.dart';
+import 'package:flo_playlists/ui/playlist_page.dart';
+import 'package:flo_playlists/ui/strings.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../data/flo_link.dart';
-import '../data/playlist_repository.dart';
-import 'common.dart';
-import 'home_page.dart';
-import 'playlist_page.dart';
-import 'strings.dart';
 
 /// Routes: `/` is home, `/detail/:kind/:id` a chart or playlist. The detail
 /// route is nested under home so `go` keeps a back button to home.

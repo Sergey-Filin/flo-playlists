@@ -7,6 +7,8 @@
   "linkFieldHint": "https://www.music-flo.com/detail/chart/3550",
   "clearTooltip": "Очистить",
   "pasteTooltip": "Вставить",
+  "languageTooltip": "Язык",
+  "languageSystem": "Как в системе",
   "showTracks": "Показать треки",
   "examplesTitle": "Или откройте пример",
   "exampleBalladChart": "Чарт корейских баллад",
@@ -15,6 +17,8 @@
   "errorEmptyLink": "Вставьте ссылку на чарт или плейлист FLO",
   "errorInvalidLink": "Это не ссылка на чарт или плейлист FLO",
   "clipboardEmpty": "Буфер обмена пуст",
+  "clipboardPasteFailed": "Не удалось прочитать буфер обмена",
+  "clipboardCopyFailed": "Не удалось скопировать в буфер обмена",
   "sharedTextHasNoLink": "В присланном тексте нет ссылки на чарт или плейлист FLO",
 
   "copyLink": "Копировать ссылку",
@@ -67,8 +71,6 @@
   "sortArtist": "Артист",
   "sortAlbum": "Альбом",
   "sortDuration": "Длительность",
-  "sortAscending": "По возрастанию",
-  "sortDescending": "По убыванию",
 
   "rankNew": "NEW",
   "rankSameSemantics": "позиция не изменилась",
@@ -99,7 +101,7 @@
   "trackAlbum": "Альбом",
   "trackArtist": "Исполнитель",
   "trackDuration": "Длительность",
-  "openTrackInFlo": "Открыть трек во FLO",
+  "openTrackInFlo": "Открыть трек в FLO",
   "copyTitle": "Скопировать название",
   "titleCopied": "Название скопировано",
   "historyTitle": "Недавние",
@@ -109,5 +111,12 @@
   "clearHistory": "Очистить историю",
   "removeFromHistory": "Убрать из недавних",
   "chartUpdated": "Обновлено {time}",
-  "filterNewOnly": "Только новые"
+  "filterNewOnly": "Только новые",
+  "moreActions": "Ещё",
+  "noNewTracksMessage": "Новых треков в этом списке сейчас нет.",
+  "showAllTracks": "Показать все треки",
+  "clearFilters": "Сбросить поиск и фильтр",
+  "historyCleared": "История очищена",
+  "undo": "Отменить",
+  "exportCsvCopied": "CSV скопирован в буфер обмена"
 }

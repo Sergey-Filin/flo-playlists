@@ -31,6 +31,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pasteTooltip => '붙여넣기';
 
   @override
+  String get languageTooltip => '언어';
+
+  @override
+  String get languageSystem => '시스템 설정';
+
+  @override
   String get showTracks => '곡 보기';
 
   @override
@@ -53,6 +59,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get clipboardEmpty => '클립보드가 비어 있습니다';
+
+  @override
+  String get clipboardPasteFailed => '클립보드를 읽지 못했습니다';
+
+  @override
+  String get clipboardCopyFailed => '클립보드에 복사하지 못했습니다';
 
   @override
   String get sharedTextHasNoLink => '공유된 텍스트에 FLO 차트나 플레이리스트 링크가 없습니다';
@@ -237,12 +249,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sortDuration => '재생 시간';
 
   @override
-  String get sortAscending => '오름차순';
-
-  @override
-  String get sortDescending => '내림차순';
-
-  @override
   String get rankNew => 'NEW';
 
   @override
@@ -382,4 +388,25 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get filterNewOnly => '신곡만';
+
+  @override
+  String get moreActions => '더보기';
+
+  @override
+  String get noNewTracksMessage => '지금은 이 목록에 새로 진입한 곡이 없습니다.';
+
+  @override
+  String get showAllTracks => '전체 곡 보기';
+
+  @override
+  String get clearFilters => '검색어와 필터 지우기';
+
+  @override
+  String get historyCleared => '기록을 지웠습니다';
+
+  @override
+  String get undo => '실행 취소';
+
+  @override
+  String get exportCsvCopied => 'CSV를 클립보드에 복사했습니다';
 }

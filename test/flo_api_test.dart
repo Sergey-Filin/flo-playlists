@@ -57,6 +57,8 @@ void main() {
         '3:75',
         '1:60:00',
         '1:2:3:4',
+        '99999999999999999999',
+        '1:99999999999999999999',
         180,
       ]) {
         expect(parsePlayTime(raw), isNull, reason: '$raw');
@@ -129,10 +131,10 @@ void main() {
 
     test('rank up, down, new and rising', () async {
       final body = jsonDecode(fixture('chart_3550.json')) as Map;
-      final tracks = body['data']['trackList'] as List;
-      tracks[0]['rank'] = {'newYn': 'N', 'rankBadge': 4};
-      tracks[1]['rank'] = {'newYn': 'N', 'rankBadge': -12};
-      tracks[2]['rank'] = {'newYn': 'Y', 'rankBadge': 0};
+      final tracks = _map(body['data'])['trackList'] as List;
+      _map(tracks[0])['rank'] = {'newYn': 'N', 'rankBadge': 4};
+      _map(tracks[1])['rank'] = {'newYn': 'N', 'rankBadge': -12};
+      _map(tracks[2])['rank'] = {'newYn': 'Y', 'rankBadge': 0};
       tracks.add({
         ...(tracks[0] as Map),
         'id': 1,
@@ -153,8 +155,8 @@ void main() {
 
     test('description is trimmed, track list updatedAt as KST', () async {
       final body = jsonDecode(fixture('chart_3550.json')) as Map;
-      body['data']['description'] = '  Weekly ballads \n';
-      body['data']['updateDateTime'] = '2026-12-08 00:25:41';
+      _map(body['data'])['description'] = '  Weekly ballads \n';
+      _map(body['data'])['updateDateTime'] = '2026-12-08 00:25:41';
       final p = await chartApi(jsonEncode(body)).fetch(chartLink);
       expect(p.description, 'Weekly ballads');
       expect(p.updatedAt, DateTime.utc(2026, 12, 7, 15, 25, 41));
@@ -165,7 +167,7 @@ void main() {
       FloApi api(FutureOr<http.Response> Function() meta) => FloApi(
         client: MockClient((req) async {
           final path = req.url.path;
-          if (path.endsWith('/browser/chart/3550')) return meta();
+          if (path.endsWith('/browser/chart/3550')) return await meta();
           if (path.endsWith('/meta/v1/track/list')) {
             return json(fixture('track_list.json'));
           }
@@ -196,6 +198,74 @@ void main() {
           expect(p.updatedAt, isNull);
           expect(p.tracks, hasLength(3));
         }
+      });
+    });
+
+    group('optional calls have a short budget', () {
+      const budget = Duration(milliseconds: 100);
+
+      /// Track list after [listDelay]; [meta] and [durations] answer the
+      /// update time and play time calls, `null` means they never answer.
+      FloApi api({
+        Duration listDelay = Duration.zero,
+        Duration? meta,
+        Duration? durations,
+      }) {
+        Future<http.Response> after(Duration? d, String body) async {
+          if (d == null) return await Completer<http.Response>().future;
+          await Future<void>.delayed(d);
+          return json(body);
+        }
+
+        return FloApi(
+          timeout: const Duration(seconds: 2),
+          optionalTimeout: budget,
+          client: MockClient((req) {
+            final path = req.url.path;
+            if (path.endsWith('/browser/chart/3550')) {
+              return after(meta, fixture('chart_3550_meta.json'));
+            }
+            if (path.endsWith('/meta/v1/track/list')) {
+              return after(durations, fixture('track_list.json'));
+            }
+            return after(listDelay, fixture('chart_3550.json'));
+          }),
+        );
+      }
+
+      test('hung extras are dropped after the budget', () async {
+        final watch = Stopwatch()..start();
+        final p = await api().fetch(chartLink);
+        expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+        expect(p.tracks, hasLength(3));
+        expect(p.tracks.every((t) => t.duration == null), isTrue);
+        // The track list itself has updateDateTime: null.
+        expect(p.updatedAt, isNull);
+      });
+
+      test('a hung duration call does not drop a fast update time', () async {
+        final watch = Stopwatch()..start();
+        final p = await api(meta: Duration.zero).fetch(chartLink);
+        expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+        expect(p.tracks.every((t) => t.duration == null), isTrue);
+        expect(p.updatedAt, DateTime.utc(2026, 12, 7, 15, 6, 56));
+      });
+
+      test('a hung update time does not drop fast durations', () async {
+        final p = await api(durations: Duration.zero).fetch(chartLink);
+        expect(p.tracks.first.duration, isNotNull);
+      });
+
+      test('the budget starts once the track list is in', () async {
+        // The update time takes longer than the budget, but arrives while
+        // the slower track list is still loading.
+        final p = await api(
+          listDelay: const Duration(milliseconds: 300),
+          meta: const Duration(milliseconds: 150),
+          durations: Duration.zero,
+        ).fetch(chartLink);
+        expect(p.updatedAt, DateTime.utc(2026, 12, 7, 15, 6, 56));
+        expect(p.tracks.first.duration, isNotNull);
       });
     });
 
@@ -253,7 +323,7 @@ void main() {
       data['creator'] = 'FLO';
       data['updateDateTime'] = '2026/12/03';
       data['imgList'] = null;
-      (data['trackList'] as List).first['playTime'] = '3:75';
+      _map((data['trackList'] as List).first)['playTime'] = '3:75';
       final api = FloApi(
         client: MockClient((_) async => json(jsonEncode(body))),
       );
@@ -263,7 +333,7 @@ void main() {
       expect(p.description, '');
       expect(p.creator, isNull);
       expect(p.updatedAt, isNull);
-      expect(p.coverUrl, data['img']['urlFormat']);
+      expect(p.coverUrl, _map(data['img'])['urlFormat']);
       expect(p.tracks.first.duration, isNull);
     });
   });
@@ -274,7 +344,7 @@ void main() {
       FloErrorKind kind, {
       FloLink link = chartLink,
     }) async {
-      final api = FloApi(client: MockClient((_) async => respond()));
+      final api = FloApi(client: MockClient((_) async => await respond()));
       await expectLater(api.fetch(link), throwsFlo(kind));
     }
 
@@ -348,7 +418,7 @@ void main() {
 
     test('chart name of a wrong type is badResponse', () async {
       final body = jsonDecode(fixture('chart_3550.json')) as Map;
-      body['data']['name'] = 5;
+      _map(body['data'])['name'] = 5;
       final api = chartApi(jsonEncode(body));
       await expectLater(
         api.fetch(chartLink),
@@ -362,7 +432,7 @@ void main() {
 
     test('trackList of a wrong type is badResponse', () async {
       final body = jsonDecode(fixture('channel_51438.json')) as Map;
-      body['data']['trackList'] = {'0': 'x'};
+      _map(body['data'])['trackList'] = {'0': 'x'};
       await expectKind(
         () => json(jsonEncode(body)),
         FloErrorKind.badResponse,
@@ -372,11 +442,11 @@ void main() {
 
     test('imgList entries of a wrong shape are ignored', () async {
       final body = jsonDecode(fixture('channel_51438.json')) as Map;
-      body['data']['imgList'] = [
+      _map(body['data'])['imgList'] = [
         'x',
         {'size': '500', 'url': 1},
       ];
-      body['data']['img'] = 'nope';
+      _map(body['data'])['img'] = 'nope';
       final api = FloApi(
         client: MockClient((_) async => json(jsonEncode(body))),
       );
@@ -412,7 +482,7 @@ void main() {
 
   group('FloApi chart menu', () {
     FloApi menuApi(FutureOr<http.Response> Function(http.Request) respond) =>
-        FloApi(client: MockClient((req) async => respond(req)));
+        FloApi(client: MockClient((req) async => await respond(req)));
 
     test('all 18 charts from the fixture, in order', () async {
       Uri? asked;
@@ -499,3 +569,6 @@ void main() {
     });
   });
 }
+
+/// A decoded JSON object, typed so fixtures can be edited in place.
+Map<String, dynamic> _map(Object? json) => json! as Map<String, dynamic>;
